@@ -63,7 +63,7 @@ export function toggleDeployment(state, id) {
   return true;
 }
 
-export function startRound(state, { openingPassive = true } = {}) {
+export function startRound(state, { openingPassive = true, initiative } = {}) {
   state.round++;
   state.beat = 0;
   state.activeId = null;
@@ -77,7 +77,11 @@ export function startRound(state, { openingPassive = true } = {}) {
   }
   const horologist = openingPassive && state.round === 1 && state.units.find(unit => unit.hp && unit.passive?.mapOpeningBeats);
   const openingSpeed = Math.max(...state.units.filter(unit => unit.team === 'ally').map(unit => unit.speed)) + 1;
-  const lineup = horologist ? state.units.map(unit => unit === horologist ? { ...unit, speed: openingSpeed } : unit) : state.units;
+  const lineup = state.units.map(unit => {
+    // A fixture can control slotting without rewriting the unit's displayed stats.
+    const speed = initiative?.[unit.id] ?? (unit === horologist ? openingSpeed : unit.speed);
+    return speed === unit.speed ? unit : { ...unit, speed };
+  });
   state.tokens = slotTimeline(lineup);
   planIntents(state);
 }

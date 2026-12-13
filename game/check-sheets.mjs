@@ -21,13 +21,24 @@ for (const [number, sheet] of [[1, battle], [2, move]]) {
 assert.deepEqual([4, 5, 7].map(beat => tokenAt(battle.state, beat).unitIds[0]), ['arbalest', 'pyre-3', 'acolyte-4']);
 assert.equal(tokenAt(battle.state, 8), undefined);
 assert.equal(tokenAt(battle.state, 10).unitIds[0], 'vanguard');
+assert.deepEqual([battle.view.previousShift.from, battle.view.previousShift.to], [8, 10]);
+const collateral = battle.state.units.find(unit => unit.id === 'acolyte-4');
+assert.ok(battle.state.tiles.slice(0, collateral.y).every(row => row[collateral.x] !== 'P'));
 assert.equal(tokenAt(move.state, 3).unitIds[0], 'arbalest');
+assert.equal(move.state.activeId, 'arbalest');
 assert.equal(tileAt(move.state, move.state.units.find(unit => unit.id === 'arbalest')).elevation, 2);
 assert.ok(move.view.danger && move.view.showMove && move.view.showRange);
 const briefing = createSheet(3);
 assert.equal(briefing.state.phase, 'BRIEFING');
 assert.equal(briefing.state.deployed.length, 4);
 assert.equal(briefing.state.map.id, 1);
+for (const id of ['horologist', 'sexton-3']) {
+  const before = briefing.state.units.find(unit => unit.id === id);
+  const after = move.state.units.find(unit => unit.id === id);
+  const displacement = Math.abs(before.x - after.x) + Math.abs(before.y - after.y);
+  assert.ok(displacement === 1 || displacement === 2, id + ' must advance before B3');
+}
+assert.deepEqual([battle, move, briefing].map(sheet => sheet.state.units.find(unit => unit.id === 'arbalest').speed), [9, 9, 9]);
 
 const pinnedForecast = 'SHUNT B5->B7 | 95% HIT | 10 BASE + 3 HIGH - 1 ARM + 6 CRASH = 18 DMG - KILL (16 HP) | ' +
   'B7 ACOLYTE -6 - SURVIVES 9 HP - MEND BROKEN | THREAT: NONE - PYRE BROKEN';

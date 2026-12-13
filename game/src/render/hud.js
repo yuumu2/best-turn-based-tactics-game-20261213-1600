@@ -43,10 +43,28 @@ export const hudRegions = {
 function starburst(ctx, x, y) {
   const points = Array.from({ length: 24 }, (_, i) => {
     const a = i * Math.PI / 12;
-    const r = i % 2 ? 19 : 27;
+    const r = i % 2 ? 19 : 23;
     return [x + Math.cos(a) * r, y + Math.sin(a) * r];
   });
   polygon(ctx, points, c.brass, c.parchment);
+}
+
+function railPill(ctx, value, x, y, fill = c.brass) {
+  ctx.font = '800 12px monospace';
+  const width = Math.ceil(ctx.measureText(value).width) + 16;
+  ctx.beginPath();
+  ctx.roundRect(x - width / 2, y, width, 17, 8);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  label(ctx, value, x, y + 12, { size: 12, align: 'center', face: 'monospace', color: c.ink, weight: 800 });
+}
+
+function railUnitName(state, unit) {
+  const names = { vesper: 'VESPER', sexton: 'SEXTON', militia: 'MILITIA', longbow: 'LONGBOW',
+    pyre: 'CENSER-PYRE', acolyte: 'CHIME-ACOLYTE' };
+  const identical = state.units.filter(body => body.archetype === unit.archetype && body.team === unit.team);
+  const suffix = identical.length > 1 && !unit.sharedTokenGroup ? ' ' + (identical.indexOf(unit) + 1) : '';
+  return (names[unit.archetype] ?? unit.name).toUpperCase() + suffix;
 }
 
 export function renderRail(ctx, state, view = {}) {
@@ -60,10 +78,24 @@ export function renderRail(ctx, state, view = {}) {
     return;
   }
   const { centers, impact } = collisionLane(state, view);
-  label(ctx, 'TURN', 18, 35, { face: 'monospace', color: c.brass });
-  label(ctx, 'TRACK', 18, 51, { face: 'monospace', color: c.brass });
-  line(ctx, [[92, 33], [1250, 33]], c.slate, 2);
+  const row = 44;
+  label(ctx, 'TURN', 18, 42, { face: 'monospace', color: c.brass });
+  label(ctx, 'TRACK', 18, 58, { face: 'monospace', color: c.brass });
+  line(ctx, [[92, row], [1250, row]], c.slate, 2);
   const preview = view.preview;
+  if (impact) {
+    const from = centers[preview.shunt.from - 1], to = centers[impact.beat - 1];
+    ctx.beginPath();
+    ctx.moveTo(from + 8, row - 15);
+    ctx.quadraticCurveTo((from + to) / 2, -12, to - 17, row - 15);
+    ctx.strokeStyle = c.brass;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    polygon(ctx, [[to - 25, row - 15], [to - 17, row - 15], [to - 20, row - 23]], c.brass, null);
+    railPill(ctx, 'SHUNT +' + (preview.shunt.to - preview.shunt.from), (from + to) / 2, 2);
+    line(ctx, [[to, 20], [to, row - 20]], c.brass, 2);
+    railPill(ctx, impact.kind.toUpperCase() + ' +' + (impact.hits[0]?.amount ?? 6), to, 2);
+  }
   for (const [i, x] of centers.entries()) {
     const beat = i + 1;
     const token = tokenAt(state, beat);
@@ -72,36 +104,29 @@ export function renderRail(ctx, state, view = {}) {
     const source = impact && beat === preview.shunt.from;
     const destination = impact && beat === impact.beat;
     const teamColor = token?.team === 'ally' ? c.ice : c.ember;
-    if (active) disc(ctx, x, 33, 22, c.shadow, c.brass);
+    if (active) disc(ctx, x, row, 22, c.shadow, c.brass);
     if (source) {
-      for (let j = 0; j < 3; j++) line(ctx, [[x - 47 + j * 7, 24 + j * 8], [x - 16, 24 + j * 8]], c.brass, 2);
+      for (let j = 0; j < 3; j++) line(ctx, [[x - 43 + j * 6, row - 8 + j * 8], [x - 17, row - 8 + j * 8]], c.brass, 2);
     }
-    if (destination) starburst(ctx, x, 33);
-    disc(ctx, x, 33, 17, destination ? c.ink : active ? c.brass : !token || token.acted ? c.shadow : teamColor,
+    if (destination) starburst(ctx, x, row);
+    disc(ctx, x, row, 17, destination ? c.ink : active ? c.brass : !token || token.acted ? c.shadow : teamColor,
       source || destination ? c.brass : token ? c.ink : c.steel);
-    label(ctx, 'B' + beat, x, 37, { align: 'center', face: 'monospace', size: 12,
-      color: active || token && !token.acted && !destination ? c.ink : token?.acted ? c.steel : c.parchment });
+    label(ctx, 'B' + beat, x, row + 4, { align: 'center', face: 'monospace', size: 12,
+      color: active || token && !token.acted && !destination ? c.ink : c.parchment });
     if (unit || token?.anchor) {
-      const name = unit?.name === 'Arch-Horologer Vesper' ? 'VESPER' : (unit?.name ?? 'ANCHOR').toUpperCase();
-      label(ctx, name, x, 61, { align: 'center', size: 9, face: 'monospace', color: token.acted && !token.anchor ? c.steel : teamColor, max: 87 });
+      const name = unit ? railUnitName(state, unit) : 'ANCHOR';
+      label(ctx, name, x, 76, { align: 'center', size: 11, face: 'monospace', color: teamColor, max: 88 });
       const intent = token.intents.find(entry => entry.unitId === unit?.id);
-      if (intent && !impact) label(ctx, intent.broken ? 'BROKEN' : token.acted ? 'ACTED' : intent.name.toUpperCase(),
-        x, 77, { align: 'center', size: 9, face: 'monospace', color: c.parchment, max: 87 });
+      const call = intent?.name.split(' ')[0].toUpperCase();
+      const tag = view.previousShift?.to === beat ? 'FROM B' + view.previousShift.from :
+        source && intent ? call : destination && intent ? call + ' BROKEN' : intent?.broken ? 'BROKEN' :
+        token.acted && !token.anchor ? 'ACTED' : intent?.name.toUpperCase();
+      if (tag) label(ctx, tag, x, 90,
+        { align: 'center', size: 11, face: 'monospace', color: source || destination ? c.brass : c.parchment, max: 88 });
+    } else if (view.previousShift?.from === beat) {
+      label(ctx, 'VACATED', x, 76, { align: 'center', size: 11, face: 'monospace', color: c.ice });
+      label(ctx, 'SHUNT → B' + view.previousShift.to, x, 90, { align: 'center', size: 11, face: 'monospace', color: c.parchment });
     }
-  }
-  if (impact) {
-    const from = centers[preview.shunt.from - 1], to = centers[impact.beat - 1];
-    ctx.beginPath();
-    ctx.moveTo(from, 53);
-    ctx.quadraticCurveTo((from + to) / 2, 114, to - 5, 56);
-    ctx.strokeStyle = c.brass;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    polygon(ctx, [[to - 9, 64], [to - 5, 55], [to - 14, 56]], c.brass, null);
-    label(ctx, 'SHUNT +' + (preview.shunt.to - preview.shunt.from), (from + to) / 2, 88,
-      { size: 11, align: 'center', face: 'monospace', color: c.brass });
-    label(ctx, impact.kind.toUpperCase() + ' +' + (impact.hits[0]?.amount ?? 6), to + 41, 85,
-      { size: 12, face: 'monospace', color: c.brass });
   }
 }
 
@@ -218,12 +243,17 @@ export function renderForecast(ctx, state, view = {}) {
     const shift = parts[0].startsWith('SHUNT') ? parts.shift() : null;
     const [hit, formula, ...details] = parts;
     const main = preview.total + ' DMG - ' + (preview.remaining ? 'SURVIVES' : 'KILL');
-    const [arithmetic, resultDetail] = formula.split(main);
-    const heading = [shift, hit, arithmetic.trim(), resultDetail.trim()].filter(Boolean).join('  |  ');
-    label(ctx, heading, 18, y + 27, { size: 15, face: 'monospace', color: c.parchment, max: 870 });
-    label(ctx, details.join('  |  '), 18, y + 52,
-      { size: 13, face: 'monospace', color: c.ice, max: 870 });
-    label(ctx, main, 1256, y + 48, { align: 'right', size: 40, face: 'Georgia, serif', color: c.brass, max: 360 });
+    const [arithmetic, resultDetail = ''] = formula.split(main);
+    const formulaText = arithmetic.trimEnd();
+    label(ctx, [shift, hit].filter(Boolean).join('  |  '), 18, y + 20,
+      { size: 13, face: 'monospace', color: c.ice });
+    label(ctx, formulaText, 18, y + 51, { size: 15, face: 'monospace', color: c.parchment });
+    const resultX = 18 + ctx.measureText(formulaText).width + 12;
+    label(ctx, main, resultX, y + 53, { size: 36, face: 'Georgia, serif', color: c.brass, max: 357 });
+    const hpX = resultX + Math.min(ctx.measureText(main).width, 357) + 9;
+    label(ctx, resultDetail.trim(), hpX, y + 51, { size: 14, face: 'monospace', color: c.parchment });
+    details.slice(0, 3).forEach((detail, index) => label(ctx, detail, 1256, y + 23 + index * 19,
+      { align: 'right', size: 13, face: 'monospace', color: c.ice, max: Math.max(130, 1256 - hpX - 81) }));
     return;
   }
   const actor = state.units.find(unit => unit.id === state.activeId);
@@ -233,7 +263,15 @@ export function renderForecast(ctx, state, view = {}) {
     18, y + 29, { size: 15, face: 'monospace', color: c.brass });
   label(ctx, 'MV ' + movementBudget(state, actor) + ' (' + (movementRange(state, actor).size - 1) + ' TILES)   ·   RNG ' + range +
     '   ·   DANGER ' + (view.danger ? 'ON' : 'OFF'), 18, y + 53, { size: 13, face: 'monospace', color: c.ice });
-  label(ctx, view.skillIndex == null ? 'SELECT SKILL [1–3] OR CLICK TILE TO MOVE' : 'SELECT A TARGET  [ESC] CANCEL', 1252, y + 42,
+  if (view.danger) {
+    line(ctx, [[479, y + 48], [497, y + 48]], c.ember, 3);
+    label(ctx, 'ENEMY REACH', 505, y + 53, { size: 12, face: 'monospace', color: c.parchment });
+  }
+  if (view.showRange || view.skillIndex != null) {
+    line(ctx, [[622, y + 48], [640, y + 48]], c.brass, 3);
+    label(ctx, 'MAX RANGE', 648, y + 53, { size: 12, face: 'monospace', color: c.parchment });
+  }
+  label(ctx, view.skillIndex == null ? 'SELECT SKILL [1–3] OR CLICK TILE TO MOVE' : 'SELECT A TARGET  [ESC] CANCEL', 1252, y + 29,
     { size: 14, align: 'right', face: 'monospace' });
 }
 

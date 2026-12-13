@@ -1,25 +1,18 @@
 import { applyDamage, applyHeal, forecast } from './engine/combat.js';
-import { advance, createState, phases, startRound } from './engine/state.js';
+import { advance, createState, moveActive, phases, startRound, waitTurn } from './engine/state.js';
 import { resolveShunt, tokenAt } from './engine/timeline.js';
 
 export const heldRelics = ['pendulumBoots', 'ironCounterweight'];
 
 export const sheetSpeeds = {
-  1: { 'ironward-0': 20, horologist: 19, 'sexton-2': 18, arbalest: 17,
-    'pyre-3': 16, halberdier: 15, 'acolyte-4': 14, vanguard: 13, 'ironward-1': 12 },
-  2: { horologist: 20, 'sexton-3': 19, arbalest: 18, 'militia-0': 17,
-    halberdier: 16, 'ironward-2': 15, vanguard: 14, 'militia-1': 13, 'sexton-4': 12 },
+  1: { 'ironward-0': 13, horologist: 10, 'sexton-2': 12, arbalest: 9,
+    'pyre-3': 11, halberdier: 8, 'acolyte-4': 8, vanguard: 6, 'ironward-1': 4 },
+  2: { horologist: 10, 'sexton-3': 9, arbalest: 9, 'militia-0': 8,
+    halberdier: 8, 'ironward-2': 7, vanguard: 6, 'militia-1': 6, 'sexton-4': 5 },
 };
 
 function unit(state, id) {
   return state.units.find(body => body.id === id);
-}
-
-function stageSpeeds(state, sheet) {
-  for (const body of state.units) {
-    const speed = sheetSpeeds[sheet][body.id];
-    if (speed != null) body.speed = speed;
-  }
 }
 
 function stageActiveBeat(state, beat, id) {
@@ -41,10 +34,13 @@ function battleSheet() {
   const actor = unit(state, 'arbalest');
   const target = unit(state, 'pyre-3');
   const acolyte = unit(state, 'acolyte-4');
-  stageSpeeds(state, 1);
-  startRound(state, { openingPassive: false });
-  // An earlier push cleared B8 so the forecast shows one Crash and one bump.
-  resolveShunt(state, tokenAt(state, 8), 2, {}, {
+  Object.assign(ironward, { x: 10, y: 5 });
+  Object.assign(acolyte, { x: 10, y: 4 });
+  unit(state, 'sexton-2').x = 11;
+  startRound(state, { openingPassive: false, initiative: sheetSpeeds[1] });
+  const vanguardToken = tokenAt(state, 8);
+  // Retain the actual displacement for the rail's B8 annotation.
+  const previousShift = resolveShunt(state, vanguardToken, 2, {}, {
     damage: (...args) => applyDamage(state, ...args),
     heal: (...args) => applyHeal(state, ...args),
   });
@@ -53,18 +49,25 @@ function battleSheet() {
   const preview = forecast(state, actor, actor.skills[1], aim);
   if (!preview?.collateral?.some(impact => impact.id === acolyte.id)) throw new Error('Sheet 1 lost its Crash target');
   state.effects.length = 0;
-  return { state, view: { aim, preview, skillIndex: 1, showMove: false } };
+  return { state, view: { aim, preview, previousShift, skillIndex: 1, showMove: false } };
 }
 
 function courtyardSheet(briefing) {
   const state = createState();
-  stageSpeeds(state, 2);
-  startRound(state, { openingPassive: false });
+  unit(state, 'ironward-2').x = 6;
+  startRound(state, { openingPassive: false, initiative: sheetSpeeds[2] });
   if (briefing) {
     state.round = 0;
     return { state, view: {} };
   }
-  stageActiveBeat(state, 3, 'arbalest');
+  stageActiveBeat(state, 1, 'horologist');
+  if (!moveActive(state, { x: 2, y: 6 })) throw new Error('Sheet 2 opening move is blocked');
+  const sexton = tokenAt(state, 2);
+  Object.assign(sexton.intents[0], { name: 'Advance', skill: null, aim: null, mask: [], origin: { x: 9, y: 4 } });
+  waitTurn(state);
+  advance(state);
+  state.undo.length = 0;
+  state.effects.length = 0;
   return { state, view: { danger: true, showMove: true, showRange: true } };
 }
 

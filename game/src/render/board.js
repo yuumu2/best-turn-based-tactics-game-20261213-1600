@@ -1,5 +1,5 @@
 import { layout, palette as c } from '../config.js';
-import { attackRange, dangerRange, halfCoverEdges, movementRange, onBoard, tileAt, tileKey, unitAt } from '../engine/grid.js';
+import { attackBounds, dangerRange, distance, halfCoverEdges, movementRange, onBoard, tileAt, tileKey, unitAt } from '../engine/grid.js';
 import { beatFor } from '../engine/timeline.js';
 import { disc, drawProp, drawStatusBadge, drawTerrain, drawUnit, line, polygon } from './sprites.js';
 
@@ -56,7 +56,7 @@ function tileFill(ctx, point, color, alpha) {
   ctx.globalAlpha = 1;
 }
 
-function outline(ctx, points, color, width = 2) {
+function outline(ctx, points, color, width = 2, radius = size / 2 - 1, halo) {
   const set = new Set(points.map(tileKey));
   const edges = [
     { dx: 0, dy: -1, a: [-1, -1], b: [1, -1] },
@@ -64,15 +64,25 @@ function outline(ctx, points, color, width = 2) {
     { dx: 0, dy: 1, a: [1, 1], b: [-1, 1] },
     { dx: -1, dy: 0, a: [-1, 1], b: [-1, -1] },
   ];
-  const radius = size / 2 - 1;
+  ctx.beginPath();
   for (const point of points) {
     const center = tileCenter(point);
     for (const edge of edges) {
       const next = { x: point.x + edge.dx, y: point.y + edge.dy };
       if (onBoard(next) && set.has(tileKey(next))) continue;
-      line(ctx, [edge.a, edge.b].map(([x, y]) => [center.x + x * radius, center.y + y * radius]), color, width);
+      const edgePoints = [edge.a, edge.b].map(([x, y]) => [center.x + x * radius, center.y + y * radius]);
+      ctx.moveTo(...edgePoints[0]);
+      ctx.lineTo(...edgePoints[1]);
     }
   }
+  if (halo) {
+    ctx.strokeStyle = halo;
+    ctx.lineWidth = width + 3;
+    ctx.stroke();
+  }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke();
 }
 
 function intentTiles(ctx, state) {
@@ -104,16 +114,29 @@ function drawDrops(ctx, state, view) {
   for (const [beat, unit] of [[view.preview.shunt.from, target], [impact.beat, other]]) {
     const center = tileCenter(unit);
     if (center.x !== centers[beat - 1]) continue;
-    ctx.save();
-    ctx.globalAlpha = .8;
-    ctx.setLineDash([4, 4]);
-    line(ctx, [[center.x, board.y], [center.x, center.y - 14]], c.brass, 2);
-    ctx.restore();
-    disc(ctx, center.x, center.y - 14, 4, c.brass);
+    const segment = [[center.x, board.y], [center.x, center.y - 20]];
+    line(ctx, segment, c.ink, 6);
+    line(ctx, segment, c.brass, 3);
+    disc(ctx, center.x, center.y - 20, 4, c.brass);
   }
 }
 
 const statusBadges = { staggered: 'ST', guarded: 'GD', pinned: 'PN', burn: 'BR', exposed: 'EX', jammed: 'JM' };
+
+function impactPill(ctx, text, x, y, color = c.brass) {
+  ctx.font = '800 12px monospace';
+  const width = Math.ceil(ctx.measureText(text).width) + 12;
+  ctx.beginPath();
+  ctx.roundRect(x - width / 2, y, width, 17, 8);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.strokeStyle = c.ink;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = c.ink;
+  ctx.textAlign = 'center';
+  ctx.fillText(text, x, y + 13);
+}
 
 function drawFigure(ctx, state, unit, view) {
   const { x, y } = tileCenter(unit);
@@ -144,14 +167,8 @@ function drawFigure(ctx, state, unit, view) {
     drawStatusBadge(ctx, x + 14, y - 27 + i * 12, statusBadges[key], key === 'burn' ? c.ember : c.brass);
   });
   if (selected || collateral) {
-    ctx.font = 'bold 10px monospace';
-    const label = selected ? (view.preview.remaining ? view.preview.total + ' DMG' : 'KILL') : '-' + collateral.amount + ' / BREAK';
-    const width = ctx.measureText(label).width + 10;
-    ctx.fillStyle = c.ink;
-    ctx.fillRect(x - width / 2, y - 32, width, 13);
-    ctx.fillStyle = c.brass;
-    ctx.textAlign = 'center';
-    ctx.fillText(label, x, y - 22);
+    const label = selected ? (view.preview.remaining ? view.preview.total + ' DMG' : 'KILL') : '-' + collateral.amount + ' BREAK';
+    impactPill(ctx, label, x, y - 38);
   }
 }
 
@@ -184,14 +201,21 @@ export function renderBoard(ctx, state, view = {}) {
     for (const point of points) tileFill(ctx, point, c.ice, .25);
     outline(ctx, points, c.ice);
   }
-  if (view.danger) for (const point of unionDanger(state).values()) tileFill(ctx, point, c.ember, .23);
+  const danger = view.danger ? [...unionDanger(state).values()] : [];
+  for (const point of danger) tileFill(ctx, point, c.ember, .14);
   if (actor && !view.preview && view.showMove !== false) {
     const points = [...movementRange(state, actor).values()];
-    for (const point of points) tileFill(ctx, point, c.canal, .57);
+    for (const point of points) {
+      tileFill(ctx, point, c.ice, tileAt(state, point).elevation === 2 ? .12 : .22);
+    }
     outline(ctx, points, c.ice);
   }
+  outline(ctx, danger, c.ember, 2, size / 2 - 4, c.ink);
   if (actor && !view.preview && (view.showRange || view.skillIndex != null)) {
-    outline(ctx, attackRange(state, actor, actor.skills[view.skillIndex ?? 0]), c.brass);
+    const [, maximum] = attackBounds(state, actor, actor.skills[view.skillIndex ?? 0]);
+    const reach = state.tiles.flatMap((row, y) => row.map((_, x) => ({ x, y })))
+      .filter(point => distance(actor, point) <= maximum);
+    outline(ctx, reach, c.brass, 3, size / 2, c.ink);
   }
   if (state.phase !== 'BRIEFING') intentTiles(ctx, state);
   drawDrops(ctx, state, view);
@@ -209,6 +233,14 @@ export function renderBoard(ctx, state, view = {}) {
       drawProp(ctx, code, center.x, center.y);
     }
     for (const unit of state.units.filter(unit => unit.y === y && unit.hp > 0)) drawFigure(ctx, state, unit, view);
+  }
+  if (view.preview?.target?.archetype === 'pyre') {
+    const intent = state.tokens.flatMap(token => token.intents)
+      .find(entry => entry.unitId === view.preview.target.id && entry.aim);
+    if (intent) {
+      const { x, y } = tileCenter(intent.aim);
+      impactPill(ctx, 'PYRE', x, y + 10, c.ember);
+    }
   }
   if (view.flash) {
     for (const effect of state.effects.filter(effect => effect.type === 'damage' || effect.type === 'brazier')) {
