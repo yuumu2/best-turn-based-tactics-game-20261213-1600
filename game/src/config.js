@@ -1,61 +1,26 @@
-// Every tuning number and colour in one place. The playfield is a fixed 1280x720 logical area;
-// the renderer scales it to the window, so no rule below depends on the screen size.
-
-export const FIELD = { width: 1280, height: 720, groundY: 664 };
-
-/** The simulation's fixed step, in seconds: 60 updates a second whatever the display's rate. */
-export const STEP = 1 / 60;
-
-export const PLAYER = {
-  width: 72,
-  height: 24,
-  speed: 560,
-  invulnerable: 1.5,
+export const layout = {
+  width: 1280, height: 720,
+  collisionRail: { x: 0, y: 0, width: 1280, height: 96 },
+  board: { x: 0, y: 96, width: 792, height: 528, columns: 12, rows: 8, tile: 66 },
+  inspector: { x: 792, y: 96, width: 488, height: 528 },
+  forecast: { x: 0, y: 624, width: 1280, height: 72 },
+  census: { x: 0, y: 696, width: 1280, height: 24 },
 };
 
-export const LIVES = 3;
-
-export const BLOCK = {
-  minWidth: 40,
-  maxWidth: 110,
-  height: 36,
-  speed: 240,
-  speedPerLevel: 30,
-  speedJitter: 90,
-  interval: 0.55,
-  intervalScale: 0.88,
-  minInterval: 0.14,
-  dodgePoints: 1,
+export const palette = {
+  ink: '#141722', shadow: '#252638', slate: '#41465c', steel: '#696d81',
+  parchment: '#f5e6c6', brass: '#e5aa54', bronze: '#a86446', ember: '#e46a56',
+  canal: '#386687', ice: '#7fc7d5', moss: '#668d76', plum: '#9873a4',
 };
 
-export const COIN = {
-  size: 24,
-  speed: 190,
-  speedPerLevel: 14,
-  interval: 1.4,
-  intervalJitter: 0.8,
-  points: 10,
-};
-
-/** Seconds of play per level, and the last level: speeds and spawn rates stop growing there. */
-export const LEVEL = { seconds: 12, max: 12 };
-
-/** How many falling things can exist at once; the pool is allocated once, at boot. */
-export const POOL_SIZE = 64;
-
-export const PALETTE = {
-  backdrop: '#11141b',
-  sky: '#1b1f2a',
-  ground: '#2a3040',
-  player: '#4fc3f7',
-  block: '#e5534b',
-  coin: '#f2c94c',
-  panel: '#252b38',
-  text: '#eef1f5',
-  muted: '#8b93a3',
-};
-
-export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-
-/** Where the best score is kept between visits (this browser only). */
-export const BEST_KEY = 'block-dodger.best';
+export const combat = { beats: 12, crash: 6, intercept: 5, clockout: 6, selfCrash: 10, maxChain: 3 };
+export const damageSources = ['Direct', 'Crash', 'Intercept', 'Clockout', 'Burn', 'Fall', 'Brazier'];
+export const deploymentSize = 4;
+export const score = { defeated: 60, collisions: 50, intentsBroken: 40, roundsSpared: 60, surviving: 75, damageTaken: -5 };
+export const medals = [
+  { name: 'BRONZE', fraction: 0.55 },
+  { name: 'SILVER', fraction: 0.70 },
+  { name: 'GOLD', fraction: 0.82 },
+  { name: 'PLATINUM', fraction: 0.90 },
+  { name: 'CHRONO-S', fraction: 1 },
+];

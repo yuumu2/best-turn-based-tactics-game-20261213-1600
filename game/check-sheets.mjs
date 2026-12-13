@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { formatForecast, ledgerSummary, scoreBattle } from './src/engine/combat.js';
+import { tileAt } from './src/engine/grid.js';
+import { slotTimeline, tokenAt } from './src/engine/timeline.js';
+import { createSheet, sheetSpeeds } from './src/sheets.js';
+
+const battle = createSheet(1);
+const move = createSheet(2);
+
+const expectedSlots = {
+  1: ['ironward-0', 'horologist', 'sexton-2', 'arbalest', 'pyre-3', 'halberdier', 'acolyte-4', 'vanguard', 'ironward-1'],
+  2: ['horologist', 'sexton-3', 'arbalest', 'militia-0', 'halberdier', 'ironward-2', 'vanguard', 'militia-1', 'sexton-4'],
+};
+
+for (const [number, sheet] of [[1, battle], [2, move]]) {
+  const units = sheet.state.units.map(unit => ({ ...unit, speed: sheetSpeeds[number][unit.id] ?? unit.speed }));
+  assert.deepEqual(slotTimeline(units).map(token => [token.beat, token.unitIds[0]]),
+    expectedSlots[number].map((id, index) => [index + 1, id]));
+}
+
+assert.deepEqual([4, 5, 7].map(beat => tokenAt(battle.state, beat).unitIds[0]), ['arbalest', 'pyre-3', 'acolyte-4']);
+assert.equal(tokenAt(battle.state, 8), undefined);
+assert.equal(tokenAt(battle.state, 10).unitIds[0], 'vanguard');
+assert.equal(tokenAt(move.state, 3).unitIds[0], 'arbalest');
+assert.equal(tileAt(move.state, move.state.units.find(unit => unit.id === 'arbalest')).elevation, 2);
+assert.ok(move.view.danger && move.view.showMove && move.view.showRange);
+const briefing = createSheet(3);
+assert.equal(briefing.state.phase, 'BRIEFING');
+assert.equal(briefing.state.deployed.length, 4);
+assert.equal(briefing.state.map.id, 1);
+
+const pinnedForecast = 'SHUNT B5->B7 | 95% HIT | 10 BASE + 3 HIGH - 1 ARM + 6 CRASH = 18 DMG - KILL (16 HP) | ' +
+  'B7 ACOLYTE -6 - SURVIVES 9 HP - MEND BROKEN | THREAT: NONE - PYRE BROKEN';
+assert.equal(formatForecast(battle.state, battle.view.preview), pinnedForecast);
+
+const { state } = createSheet(4);
+assert.equal(state.phase, 'VICTORY');
+assert.deepEqual(state.relics, ['pendulumBoots', 'ironCounterweight']);
+assert.deepEqual(state.draft, ['brassEscapement', 'chimeResonator', 'gildedMainspring']);
+const ledger = ledgerSummary(state);
+assert.deepEqual(ledger.dealt, { Direct: 51, Crash: 36, Intercept: 15, Clockout: 0, Burn: 0, Fall: 0, Brazier: 6 });
+assert.deepEqual([ledger.totalDealt, ledger.enemyBaseHp, ledger.enemyHealed, ledger.overkill], [108, 101, 0, 7]);
+assert.equal(ledger.totalDealt, ledger.enemyBaseHp + ledger.enemyHealed + ledger.overkill);
+assert.deepEqual([ledger.squadHp, ledger.squadMaxHp, ledger.damageTaken, ledger.healed], [76, 85, 15, 6]);
+assert.equal(ledger.squadHp, ledger.squadMaxHp - ledger.damageTaken + ledger.healed);
+const score = scoreBattle(state);
+assert.deepEqual(score.rows.map(row => row.points), [360, 300, 120, 300, 300, -75]);
+assert.deepEqual([score.total, score.medal.name, score.next.name, score.next.points, score.gap],
+  [1305, 'PLATINUM', 'CHRONO-S', 1450, 145]);
+
+console.log('BELLSTRIKE sheet assertions passed.');
