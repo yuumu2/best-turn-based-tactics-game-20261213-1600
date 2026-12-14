@@ -23,6 +23,8 @@ const relicNotes = {
   ironCounterweight: '−1 ranged damage and KB immunity',
   tickingTalisman: 'Clockout heals the attacker 4 HP',
   twinBellCrest: '+2 DMG when starting beside an ally',
+  bridgeSpurs: '+2 MV in Round 1',
+  crownSextant: '+10% HIT on H2',
 };
 
 function scoreMedallion(ctx, score) {
@@ -76,8 +78,9 @@ function renderScore(ctx, state, score) {
     (row.points < 0 ? ' − ' : ' + ') + number(Math.abs(row.points)));
   label(ctx, terms.join(''), 665, 449, { size: 13, face: 'monospace', max: 283 });
   label(ctx, '= ' + number(score.total) + ' PTS', 1091, 450, { align: 'right', color: c.brass, size: 21, face: 'Georgia, serif' });
-  label(ctx, 'Rounds spared  /  Par ' + state.map.par + ' − used ' + state.round + ' + 4   ·   Damage penalty uses gross damage.',
-    665, 474, { size: 11, color: c.ice, max: 425 });
+  label(ctx, 'Cap ' + state.map.cap + ' - ' + state.round + ' used = ' + (state.map.cap - state.round) +
+    ' spared  ·  Scored: Par ' + state.map.par + ' - ' + state.round + ' + 4 = ' + (state.map.par - state.round + 4),
+    665, 474, { size: 13, color: c.parchment, max: 425 });
 }
 
 export function renderDebrief(ctx, state) {
@@ -117,13 +120,17 @@ export function renderDebrief(ctx, state) {
       if (!relic) continue;
       const box = debriefRegions.relics[index];
       const chosen = state.chosenRelic === id;
-      panel(ctx, box.x, box.y, box.w, box.h, chosen ? c.slate : c.ink, chosen ? c.ice : c.bronze);
+      const focused = chosen || (!state.chosenRelic && index === 0);
+      panel(ctx, box.x, box.y, box.w, box.h, focused ? c.slate : c.ink, chosen ? c.ice : focused ? c.brass : c.bronze);
       label(ctx, '[' + (index + 1) + ']  ' + relic.name, box.x + 11, box.y + 23, { size: 15, color: c.brass });
       label(ctx, relicNotes[id], box.x + 11, box.y + 43, { size: 12, max: 282 });
     }
     const next = maps[state.mapIndex + 1];
-    if (next) button(ctx, debriefRegions.continue, 'CONTINUE  /  MAP ' + next.id + ' ' + next.name.toUpperCase() + '  [ENTER]',
-      Boolean(!state.draft.length || state.chosenRelic), true);
+    if (next) {
+      const canContinue = !state.draft.length || state.chosenRelic;
+      button(ctx, debriefRegions.continue, canContinue ?
+        'CONTINUE  /  MAP ' + next.id + ' ' + next.name.toUpperCase() + '  [ENTER]' : 'PICK RELIC TO CONTINUE', true, Boolean(canContinue));
+    }
   }
   button(ctx, debriefRegions.replay, 'REPLAY MAP ' + state.map.id + '  [R]');
 }

@@ -31,6 +31,8 @@ function battleSheet() {
   applyDamage(state, hound, hound.hp, 'Direct');
   const ironward = unit(state, 'ironward-1');
   applyDamage(state, ironward, 7, 'Direct');
+  applyDamage(state, unit(state, 'ironward-0'), 5, 'Direct');
+  applyDamage(state, unit(state, 'vanguard'), 8, 'Direct');
   const actor = unit(state, 'arbalest');
   const target = unit(state, 'pyre-3');
   const acolyte = unit(state, 'acolyte-4');
@@ -54,7 +56,7 @@ function battleSheet() {
 
 function courtyardSheet(briefing) {
   const state = createState();
-  unit(state, 'ironward-2').x = 6;
+  Object.assign(unit(state, 'ironward-2'), { x: 5, y: 4 });
   startRound(state, { openingPassive: false, initiative: sheetSpeeds[2] });
   if (briefing) {
     state.round = 0;

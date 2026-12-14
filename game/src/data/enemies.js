@@ -61,6 +61,29 @@ export const enemies = [
     intents: [{ name: 'Pike Jab', damage: 7, hit: 95 }],
   },
   {
+    id: 'sapper', name: 'Fuse Sapper', tier: 'regular',
+    hp: 17, move: 3, range: [2, 4], armor: 1, speed: 7,
+    intents: [{ name: 'Fuse Toss', damage: 6, hit: 100, lob: true, area: 'cross', status: 'burn' }],
+  },
+  {
+    id: 'lancer', name: 'Ratchet Lancer', tier: 'regular',
+    hp: 18, move: 4, range: [1, 2], armor: 1, speed: 8,
+    intents: [{ name: 'Ratchet Thrust', damage: 8, hit: 95, status: 'pinned' }],
+  },
+  {
+    id: 'warden', name: 'Dial Warden', tier: 'elite',
+    hp: 24, move: 3, range: [1, 1], armor: 3, speed: 5,
+    intents: [{ name: 'Dial Hammer', damage: 9, hit: 95, knockback: 1, shunt: 1 }],
+  },
+  {
+    id: 'cantor', name: 'Glass Cantor', tier: 'regular',
+    hp: 16, move: 4, range: [1, 4], armor: 0, speed: 8,
+    intents: [
+      { name: 'Glass Hymn', damage: 6, hit: 100, status: 'exposed' },
+      { name: 'Repair Hymn', target: 'lowestHpAlly', heal: 4 },
+    ],
+  },
+  {
     id: 'vesper', name: 'Arch-Horologer Vesper', tier: 'boss',
     hp: 48, move: 4, range: [1, 4], armor: 2, speed: 10,
     twinBeats: [2, 8], clockoutAnchor: { beat: 8, breaksWhenHitOrStaggered: 2 },

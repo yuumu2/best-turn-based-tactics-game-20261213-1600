@@ -1,4 +1,5 @@
 import { terrain } from '../data/maps.js';
+import { relics } from '../data/relics.js';
 
 export const distance = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 export const tileKey = ({ x, y }) => y * 12 + x;
@@ -10,8 +11,9 @@ export const unitAt = (state, point) => state.units.find(unit => unit.hp > 0 && 
 
 export function movementBudget(state, unit) {
   if (unit.status.pinned) return 0;
-  const boots = unit.team === 'ally' && state.round === 1 && state.relics.includes('pendulumBoots');
-  return Math.max(0, unit.move + Number(boots) - (unit.status.jammed ? 2 : 0));
+  const bonus = unit.team === 'ally' ? relics.reduce((sum, relic) =>
+    sum + (relic.round === state.round && state.relics.includes(relic.id) ? relic.moveBonus ?? 0 : 0), 0) : 0;
+  return Math.max(0, unit.move + bonus - (unit.status.jammed ? 2 : 0));
 }
 
 export function movementRange(state, unit, budget = movementBudget(state, unit)) {

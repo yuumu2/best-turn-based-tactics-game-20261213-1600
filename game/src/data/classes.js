@@ -4,6 +4,7 @@ export const classes = [
     id: 'vanguard', name: 'Vanguard', hero: 'Ser Corvin',
     hp: 28, move: 4, range: [1, 1], armor: 3, speed: 6,
     passive: { name: 'Bulwark', adjacentAllyArmor: 1 },
+    variants: [{ name: 'Gatekeeper Strike', damage: 7, hit: 95, range: [1, 1], knockback: 1, cooldown: 2 }],
     skills: [
       { name: 'Pendulum Mace', damage: 9, hit: 95, range: [1, 1], shunt: 1 },
       { name: 'Bell-Shield Bash', damage: 8, hit: 95, range: [1, 1], shunt: 2, knockback: 1, cooldown: 2 },
@@ -14,6 +15,7 @@ export const classes = [
     id: 'halberdier', name: 'Halberdier', hero: 'Lyra Vane',
     hp: 22, move: 4, range: [1, 2], armor: 2, speed: 8,
     passive: { name: 'Sweep Edge', armorPierce: 1, atRange: 2 },
+    variants: [{ name: 'Stave Sweep', damage: 6, hit: 90, range: [1, 2], area: 'arc', status: 'pinned', cooldown: 2 }],
     skills: [
       { name: 'Escapement Pike', damage: 9, hit: 95, range: [1, 2] },
       { name: 'Pendulum Cleave', damage: 10, hit: 90, range: [1, 2], area: 'arc', areaSize: 2, shunt: 2, cooldown: 2 },
@@ -24,6 +26,7 @@ export const classes = [
     id: 'arbalest', name: 'Arbalest', hero: 'Toren Holt',
     hp: 18, move: 4, range: [2, 5], armor: 1, speed: 9,
     passive: { name: 'Perch Sight', elevation: 2, maxRangeBonus: 1 },
+    variants: [{ name: 'Bodkin Shot', damage: 8, hit: 85, range: [2, 5], status: 'exposed', cooldown: 2 }],
     skills: [
       { name: 'Clockwork Bolt', damage: 9, hit: 85, range: [2, 5] },
       { name: 'Pinning Shunt', damage: 10, hit: 85, range: [2, 5], shunt: 2, status: 'pinned', cooldown: 2 },
@@ -34,6 +37,10 @@ export const classes = [
     id: 'horologist', name: 'Horologist', hero: 'Mireille Oren',
     hp: 17, move: 4, range: [1, 4], armor: 0, speed: 10,
     passive: { name: 'Metronome', mapOpeningBeats: [1, 2] },
+    variants: [
+      { name: 'Mercy Chime', target: 'ally', range: [1, 3], heal: 5, cooldown: 2 },
+      { name: 'Stopwork', damage: 4, hit: 100, range: [1, 4], shunt: 3, cooldown: 3 },
+    ],
     skills: [
       { name: 'Chronal Spark', damage: 7, hit: 100, range: [1, 4], shunt: 1 },
       { name: 'Rewind Gear', target: 'ally', range: [1, 4], shunt: -2, canSwapBeats: true, cooldown: 2 },
@@ -44,6 +51,10 @@ export const classes = [
     id: 'bombardier', name: 'Bombardier', hero: 'Bram Kettle',
     hp: 20, move: 3, range: [2, 4], armor: 2, speed: 5,
     passive: { name: 'Arc Shell', lob: true, ignoresCover: true },
+    variants: [
+      { name: 'Ember Canister', damage: 5, hit: 100, range: [2, 4], area: 'cross', status: 'burn', cooldown: 2 },
+      { name: 'Breach Shot', damage: 10, hit: 100, range: [2, 4], destroysPillar: true, cooldown: 2 },
+    ],
     skills: [
       { name: 'Brass Mortar', damage: 8, hit: 100, range: [2, 4], area: 'cross', splashDamage: 4 },
       { name: 'Concussion Bell', damage: 7, hit: 100, range: [2, 4], area: 'cross', shunt: 1, status: 'burn', cooldown: 2 },
@@ -54,6 +65,7 @@ export const classes = [
     id: 'chronoblade', name: 'Chronoblade', hero: 'Sable Kestrel',
     hp: 19, move: 5, range: [1, 1], armor: 1, speed: 11,
     passive: { name: 'Slipstream', flankDamageBonus: 3 },
+    variants: [{ name: 'Second Hand', damage: 7, hit: 95, range: [1, 3], teleport: 'behindTarget', status: 'exposed', cooldown: 3 }],
     skills: [
       { name: 'Twin Escapement', damage: 8, hit: 95, range: [1, 1], status: 'exposed' },
       { name: 'Step-Slip', damage: 7, hit: 95, range: [1, 3], teleport: 'behindTarget', shunt: 2, cooldown: 2 },

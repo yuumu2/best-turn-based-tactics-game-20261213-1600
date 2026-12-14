@@ -1,6 +1,6 @@
 import { layout, palette as c } from '../config.js';
-import { attackBounds, dangerRange, distance, halfCoverEdges, movementRange, onBoard, tileAt, tileKey, unitAt } from '../engine/grid.js';
-import { beatFor } from '../engine/timeline.js';
+import { attackBounds, dangerRange, distance, halfCoverEdges, movementRange, neighbors, onBoard, tileAt, tileKey, unitAt } from '../engine/grid.js';
+import { beatFor, tokenAt } from '../engine/timeline.js';
 import { disc, drawProp, drawStatusBadge, drawTerrain, drawUnit, line, polygon } from './sprites.js';
 
 const board = layout.board;
@@ -138,6 +138,30 @@ function impactPill(ctx, text, x, y, color = c.brass) {
   ctx.fillText(text, x, y + 13);
 }
 
+function foundryFloor(ctx, code, x, y, point) {
+  if (!['1', '2', 'B'].includes(code)) return;
+  tileFill(ctx, point, c.bronze, code === '2' ? .12 : .22);
+  if (code !== '1' || (point.x * 3 + point.y) % 5 !== 0) return;
+  ctx.fillStyle = c.ink;
+  ctx.fillRect(x + 17, y + 43, 32, 10);
+  for (let grate = 20; grate < 48; grate += 4) line(ctx, [[x + grate, y + 44], [x + grate, y + 51]], c.bronze);
+}
+
+function intentVector(ctx, state, actor, view) {
+  if (!view.showRange || state.map.id !== 1 || !actor) return;
+  const token = tokenAt(state, 4);
+  const intent = token?.intents.find(entry => !entry.broken && entry.skill?.damage);
+  const enemy = intent && state.units.find(unit => unit.id === intent.unitId && unit.hp > 0);
+  if (!enemy || !intent.mask.some(point => tileKey(point) === tileKey(actor))) return;
+  const from = tileCenter(enemy), to = tileCenter(actor);
+  ctx.save();
+  ctx.globalAlpha = .85;
+  ctx.setLineDash([7, 5]);
+  line(ctx, [[from.x, from.y - 9], [to.x + 17, to.y - 9]], c.ember, 2);
+  ctx.restore();
+  polygon(ctx, [[to.x + 17, to.y - 9], [to.x + 26, to.y - 13], [to.x + 26, to.y - 5]], c.ember, null);
+}
+
 function drawFigure(ctx, state, unit, view) {
   const { x, y } = tileCenter(unit);
   const current = state.activeId === unit.id;
@@ -182,6 +206,7 @@ export function renderBoard(ctx, state, view = {}) {
     for (const [x, code] of row.entries()) {
       const left = board.x + x * size, top = board.y + y * size;
       drawTerrain(ctx, code, left, top, size, (x + y) % 2);
+      if (state.map.id === 3) foundryFloor(ctx, code, left, top, { x, y });
       if (code !== 'X' && code !== 'P') {
         const point = { x, y };
         for (const edge of halfCoverEdges(state, point)) {
@@ -192,7 +217,10 @@ export function renderBoard(ctx, state, view = {}) {
         ctx.font = 'bold 9px monospace';
         ctx.fillStyle = code === '2' ? c.slate : c.parchment;
         ctx.textAlign = 'left';
-        ctx.fillText('H' + tileAt(state, point).elevation, left + 5, top + 12);
+        const height = tileAt(state, point).elevation;
+        if (neighbors(point).some(edge => !tileAt(state, edge).impassable && tileAt(state, edge).elevation !== height)) {
+          ctx.fillText('H' + height, left + 5, top + 12);
+        }
       }
     }
   }
@@ -218,6 +246,7 @@ export function renderBoard(ctx, state, view = {}) {
     outline(ctx, reach, c.brass, 3, size / 2, c.ink);
   }
   if (state.phase !== 'BRIEFING') intentTiles(ctx, state);
+  intentVector(ctx, state, actor, view);
   drawDrops(ctx, state, view);
   if (actor && view.aim && onBoard(view.aim)) {
     const from = tileCenter(actor), to = tileCenter(view.aim);
@@ -231,6 +260,7 @@ export function renderBoard(ctx, state, view = {}) {
     for (const [x, code] of row.entries()) {
       const center = tileCenter({ x, y });
       drawProp(ctx, code, center.x, center.y);
+      if (code === 'C' && state.map.id === 1) impactPill(ctx, '+1 SHUNT', center.x, center.y - 25);
     }
     for (const unit of state.units.filter(unit => unit.y === y && unit.hp > 0)) drawFigure(ctx, state, unit, view);
   }

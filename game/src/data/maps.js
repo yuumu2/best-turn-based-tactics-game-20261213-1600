@@ -143,7 +143,37 @@ export const maps = [
     hostiles: [['twins', 7, 1, 'pack'], ['twins', 7, 5, 'pack'], ['rustward', 8, 1], ['rustward', 8, 5], ['longbow', 9, 1], ['longbow', 9, 5], ['acolyte', 10, 4]],
   },
   {
-    id: 9, name: 'The Thirteenth Bell', par: 7, cap: 12, parScore: 1500,
+    id: 9, name: 'Fusewater Lock', par: 6, cap: 10, parScore: 1550,
+    objective: 'Clear the fusewater garrison',
+    rows: [
+      '111110011111', '112220022211', '11111CC11111', '10P100001P01',
+      '111110011111', '11111BB11111', '112220022211', '111110011111',
+    ],
+    deployment: [[1, 2], [1, 4], [2, 1], [2, 5]],
+    hostiles: [['sapper', 8, 2], ['sapper', 9, 5], ['lancer', 7, 2], ['lancer', 7, 5], ['cantor', 10, 4]],
+  },
+  {
+    id: 10, name: 'Ratchet Gallery', par: 6, cap: 11, parScore: 1650,
+    objective: 'Break the gallery defense',
+    rows: [
+      '111222222111', '11P222222P11', '1111XXXX1111', '11C111112211',
+      '112211111C11', '1111XXXX1111', '11P222222P11', '111222222111',
+    ],
+    deployment: [[1, 3], [1, 4], [2, 2], [2, 5]],
+    hostiles: [['lancer', 7, 3], ['lancer', 7, 4], ['warden', 9, 3], ['warden', 9, 4], ['longbow', 9, 0], ['cantor', 10, 6]],
+  },
+  {
+    id: 11, name: 'Glassworks Bastion', par: 7, cap: 11, parScore: 1720,
+    objective: 'Silence the Glass Cantors',
+    rows: [
+      '000011110000', '011222222110', '011P2BB2P110', '012221122210',
+      '012221122210', '011P2BB2P110', '011222222110', '000011110000',
+    ],
+    deployment: [[1, 2], [1, 3], [1, 4], [1, 5]],
+    hostiles: [['cantor', 9, 2], ['cantor', 9, 5], ['warden', 8, 3], ['warden', 8, 4], ['sapper', 7, 1], ['lancer', 7, 6]],
+  },
+  {
+    id: 12, name: 'The Thirteenth Bell', par: 7, cap: 12, parScore: 1500,
     objective: 'Slay Vesper and both Bell-Breakers',
     rows: [
       '002222222200',

@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
-import { formatForecast, ledgerSummary, scoreBattle } from './src/engine/combat.js';
+import { attackMath, formatForecast, ledgerSummary, scoreBattle } from './src/engine/combat.js';
 import { tileAt } from './src/engine/grid.js';
 import { slotTimeline, tokenAt } from './src/engine/timeline.js';
 import { createSheet, sheetSpeeds } from './src/sheets.js';
+import { classes } from './src/data/classes.js';
+import { enemies } from './src/data/enemies.js';
+import { maps, terrain } from './src/data/maps.js';
+import { relics, statuses } from './src/data/relics.js';
 
 const battle = createSheet(1);
 const move = createSheet(2);
@@ -28,6 +32,11 @@ assert.equal(tokenAt(move.state, 3).unitIds[0], 'arbalest');
 assert.equal(move.state.activeId, 'arbalest');
 assert.equal(tileAt(move.state, move.state.units.find(unit => unit.id === 'arbalest')).elevation, 2);
 assert.ok(move.view.danger && move.view.showMove && move.view.showRange);
+const arbalest = move.state.units.find(unit => unit.id === 'arbalest');
+const militia = move.state.units.find(unit => unit.id === tokenAt(move.state, 4).unitIds[0]);
+const slash = tokenAt(move.state, 4).intents[0];
+assert.deepEqual([militia.x, militia.y, slash.aim?.x, slash.aim?.y], [8, 3, 3, 3]);
+assert.equal(attackMath(move.state, { ...militia, ...slash.origin }, arbalest, slash.skill).direct, 6);
 const briefing = createSheet(3);
 assert.equal(briefing.state.phase, 'BRIEFING');
 assert.equal(briefing.state.deployed.length, 4);
@@ -58,5 +67,22 @@ const score = scoreBattle(state);
 assert.deepEqual(score.rows.map(row => row.points), [360, 300, 120, 300, 300, -75]);
 assert.deepEqual([score.total, score.medal.name, score.next.name, score.next.points, score.gap],
   [1305, 'PLATINUM', 'CHRONO-S', 1450, 145]);
+
+const abilities = classes.flatMap(hero => [...hero.skills, ...hero.variants, hero.passive]);
+assert.deepEqual([classes.length, abilities.length, enemies.filter(enemy => enemy.tier !== 'boss').length,
+  enemies.filter(enemy => enemy.tier === 'boss').length, maps.length, relics.length, statuses.length, Object.keys(terrain).length],
+  [6, 32, 15, 1, 12, 10, 6, 7]);
+assert.deepEqual([state.map.par, state.map.cap, ledger.enemyBaseHp], [5, 9, 101]);
+for (const [index, map] of maps.entries()) {
+  assert.equal(map.id, index + 1);
+  assert.equal(map.rows.length, 8);
+  assert.ok(map.rows.every(row => row.length === 12 && [...row].every(code => terrain[code])));
+  const spawns = [...map.deployment, ...map.hostiles.map(([id, x, y]) => {
+    assert.ok(enemies.some(enemy => enemy.id === id));
+    return [x, y];
+  })];
+  assert.equal(new Set(spawns.map(point => point.join(','))).size, spawns.length);
+  for (const [x, y] of spawns) assert.ok(terrain[map.rows[y][x]].moveCost);
+}
 
 console.log('BELLSTRIKE sheet assertions passed.');

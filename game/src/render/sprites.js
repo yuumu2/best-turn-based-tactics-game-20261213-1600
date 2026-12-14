@@ -52,6 +52,10 @@ const forms = {
   rustward: { width: 14, crest: 'cap', weapon: 'hammer', rusty: true },
   twins: { animal: true, paired: true },
   scout: { width: 9, crest: 'hood', weapon: 'pike' },
+  sapper: { width: 14, crest: 'hood', weapon: 'mortar' },
+  lancer: { width: 12, crest: 'horns', weapon: 'pike' },
+  warden: { width: 17, crest: 'crown', weapon: 'hammer', shield: true, mantle: true },
+  cantor: { width: 8, crest: 'plume', weapon: 'bell', mantle: true },
   vesper: { width: 14, crest: 'crown', weapon: 'staff', mantle: true, clock: true },
 };
 

@@ -9,6 +9,8 @@ export const relics = [
   { id: 'ironCounterweight', name: 'Iron Counterweight', rangedDamageReduction: 1, knockbackImmune: true },
   { id: 'tickingTalisman', name: 'Ticking Talisman', clockoutHeal: 4 },
   { id: 'twinBellCrest', name: 'Twin-Bell Crest', adjacentAllyAtBeatStartDamageBonus: 2 },
+  { id: 'bridgeSpurs', name: 'Bridge Spurs', moveBonus: 2, round: 1 },
+  { id: 'crownSextant', name: 'Crown Sextant', elevation: 2, hitBonus: 10 },
 ];
 
 export const statuses = [

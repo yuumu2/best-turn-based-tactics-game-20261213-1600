@@ -159,7 +159,7 @@ function frame(now) {
   renderForecast(ctx, state, view);
   renderKeyboardFocus();
   renderDebrief(ctx, state);
-  renderCensus(ctx, state);
+  renderCensus(ctx, state, view);
   if (view.help) renderHelp();
   globalThis.__BELLSTRIKE_READY__ = true;
   requestAnimationFrame(frame);

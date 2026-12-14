@@ -1,4 +1,5 @@
 import { damageSources, medals, score } from '../config.js';
+import { relics as relicDefinitions } from '../data/relics.js';
 import { areaMask, direction, distance, elevationDelta, hasCover, inAttackRange, isFlanked, neighbors, tileAt, tileKey, unitAt } from './grid.js';
 import { addAnchor, beatFor, breakIntents, resolveShunt, swapBeats, tokensFor } from './timeline.js';
 
@@ -45,7 +46,8 @@ export function attackMath(state, actor, target, skill) {
   const relics = actor.team === 'ally' ? state.relics : [];
   const hit = Math.max(35, Math.min(100, (skill.hit ?? 95) + Math.sign(height) * 10 - (cover ? 10 : 0) +
     (flank ? 10 : 0) + (exposed ? 10 : 0) + (staggered ? 10 : 0) +
-    (relics.includes('sunDialSight') && tileAt(state, actor).elevation === 2 ? 15 : 0)));
+    relicDefinitions.reduce((sum, relic) => sum + (relic.hitBonus && relic.elevation === tileAt(state, actor).elevation &&
+      relics.includes(relic.id) ? relic.hitBonus : 0), 0)));
   const bulwark = neighbors(target).some(point => {
     const ally = unitAt(state, point);
     return ally?.team === target.team && ally.passive?.adjacentAllyArmor;
