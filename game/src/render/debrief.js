@@ -3,7 +3,7 @@ import { maps } from '../data/maps.js';
 import { relics } from '../data/relics.js';
 import { ledgerSummary, scoreBattle } from '../engine/combat.js';
 import { button, label, panel } from './hud.js';
-import { bell, line, polygon } from './sprites.js';
+import { bell, disc, drawUnit, line, polygon } from './sprites.js';
 
 const number = value => value.toLocaleString('en-US');
 const signed = value => (value < 0 ? '−' : '+') + number(Math.abs(value));
@@ -40,7 +40,7 @@ function scoreMedallion(ctx, score) {
 }
 
 function renderLedger(ctx, state, ledger) {
-  label(ctx, 'COMBAT LEDGER', 178, 233, { face: 'Georgia, serif', size: 21 });
+  label(ctx, 'BATTLE RECORD', 178, 233, { face: 'Georgia, serif', size: 21 });
   const enemyCount = state.units.filter(unit => unit.team === 'enemy').length;
   const defeated = state.units.filter(unit => unit.team === 'enemy' && !unit.hp).length;
   const alive = state.units.filter(unit => unit.team === 'ally' && unit.hp > 0).length;
@@ -52,7 +52,7 @@ function renderLedger(ctx, state, ledger) {
         (state.map.id === 3 && ledger.totalDealt === 108 && name === 'Crash' && value === 36 ? ' (3x12)' :
           state.map.id === 3 && ledger.totalDealt === 108 && name === 'Intercept' && value === 15 ? ' (3x5)' : ''))
         .join(' + ') || '0 damage recorded'],
-    ['ENEMY HP RECONCILIATION', number(ledger.enemyBaseHp - ledger.enemyHp) + ' HP',
+    ['ENEMY HP & OVERKILL', number(ledger.enemyBaseHp - ledger.enemyHp) + ' HP',
       ledger.enemyBaseHp + ' HP + ' + ledger.enemyHealed + ' healed + ' + ledger.overkill + ' overkill' +
         (ledger.enemyHp ? ' − ' + ledger.enemyHp + ' remaining' : '') + ' = ' + ledger.totalDealt],
     ['SQUAD INTEGRITY', ledger.squadHp + ' / ' + ledger.squadMaxHp + ' HP',
@@ -65,11 +65,13 @@ function renderLedger(ctx, state, ledger) {
     label(ctx, name, 190, y + 21, { color: c.ice, face: 'monospace', size: 12 });
     label(ctx, total, 615, y + 21, { align: 'right', size: 16 });
     label(ctx, detail, 190, y + 40, { size: 12, max: 418 });
+    if (index === 3) state.units.filter(unit => unit.team === 'ally' && unit.hp > 0)
+      .forEach((unit, hero) => drawUnit(ctx, unit, 448 + hero * 22, y + 19, .30));
   }
 }
 
 function renderScore(ctx, state, score) {
-  label(ctx, 'SCORE RECONCILIATION', 654, 233, { face: 'Georgia, serif', size: 21 });
+  label(ctx, 'SCORE BREAKDOWN', 654, 233, { face: 'Georgia, serif', size: 21 });
   for (const [index, row] of score.rows.entries()) {
     const y = 247 + index * 29;
     panel(ctx, 654, y, 448, 26, index % 2 ? c.shadow : c.ink, null);
@@ -92,7 +94,7 @@ function renderScore(ctx, state, score) {
 export function renderDebrief(ctx, state) {
   if (state.phase !== 'VICTORY' && state.phase !== 'DEFEAT') return;
   ctx.save();
-  ctx.globalAlpha = .40;
+  ctx.globalAlpha = .94;
   panel(ctx, 0, 0, 1280, 696, c.ink, null);
   ctx.restore();
   const victory = state.phase === 'VICTORY';
@@ -112,15 +114,22 @@ export function renderDebrief(ctx, state) {
   scoreMedallion(ctx, score);
   const chase = score.next ? 'NEXT TIER: ' + score.next.name + ' at ' + number(score.next.points) + ' pts · +' + number(score.gap) + ' to go' :
     'CHRONO-S  /  PAR SCORE REACHED';
-  panel(ctx, 178, 178, 924, 30, c.brass, null);
-  label(ctx, victory ? chase : 'CONTRACT FAILED  /  REPLAY THIS MAP', 190, 198, { size: 13, face: 'monospace', color: c.ink });
+  panel(ctx, 178, 178, 924, 30, c.ink, c.bronze);
+  label(ctx, victory ? chase : 'CONTRACT FAILED  /  REPLAY THIS MAP', 190, 196, { size: 13, face: 'monospace', color: c.parchment });
+  if (victory) {
+    const ratio = score.next ? Math.max(0, Math.min(1, score.total / score.next.points)) : 1;
+    panel(ctx, 190, 201, 900, 3, c.slate, null);
+    panel(ctx, 190, 201, 900 * ratio, 3, c.brass, null);
+    label(ctx, number(score.total) + ' / ' + number(score.next?.points ?? state.map.parScore), 1090, 196,
+      { size: 12, face: 'monospace', align: 'right', color: c.brass });
+  }
   renderLedger(ctx, state, ledger);
   renderScore(ctx, state, score);
   if (victory) {
     const held = state.relics.map(id => relics.find(relic => relic.id === id)?.name).filter(Boolean);
     label(ctx, state.draft.length ? 'RELIC DRAFT  /  PICK 1 OF ' + state.draft.length : 'RELIC COLLECTION COMPLETE',
       178, 515, { size: 13, face: 'monospace', color: c.brass });
-    if (held.length) label(ctx, 'HELD  /  ' + held.join(' + '), 1102, 515, { align: 'right', size: 12, color: c.ice, max: 590 });
+    if (held.length) label(ctx, 'HELD RELICS · ' + held.join(' · '), 1102, 515, { align: 'right', size: 12, color: c.ice, max: 590 });
     for (const [index, id] of state.draft.entries()) {
       const relic = relics.find(entry => entry.id === id);
       if (!relic) continue;
@@ -128,8 +137,15 @@ export function renderDebrief(ctx, state) {
       const chosen = state.chosenRelic === id;
       const focused = chosen || (!state.chosenRelic && index === 0);
       panel(ctx, box.x, box.y, box.w, box.h, focused ? c.slate : c.ink, chosen ? c.ice : focused ? c.brass : c.bronze);
-      label(ctx, '[' + (index + 1) + ']  ' + relic.name, box.x + 11, box.y + 23, { size: 15, color: c.brass });
-      label(ctx, relicNotes[id], box.x + 11, box.y + 43, { size: 12, max: 282 });
+      const ix = box.x + 22, iy = box.y + 27;
+      if (index === 0) polygon(ctx, [[ix - 8, iy], [ix, iy - 10], [ix + 8, iy], [ix, iy + 10]], c.brass);
+      else if (index === 1) bell(ctx, ix, iy, 21);
+      else {
+        disc(ctx, ix, iy, 9, c.bronze, c.brass);
+        disc(ctx, ix, iy, 4, c.ink, c.brass);
+      }
+      label(ctx, '[' + (index + 1) + ']  ' + relic.name, box.x + 39, box.y + 23, { size: 15, color: c.brass });
+      label(ctx, relicNotes[id], box.x + 39, box.y + 43, { size: 12, max: 254 });
     }
     const next = maps[state.mapIndex + 1];
     if (next || (!state.chosenRelic && state.draft.length)) {

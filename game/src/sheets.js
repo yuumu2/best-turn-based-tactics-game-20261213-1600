@@ -1,14 +1,14 @@
 import { applyDamage, applyHeal, forecast } from './engine/combat.js';
-import { advance, createState, moveActive, phases, startRound, waitTurn } from './engine/state.js';
+import { advance, createState, moveActive, phases, startRound } from './engine/state.js';
 import { resolveShunt, tokenAt } from './engine/timeline.js';
+import { maps } from './data/maps.js';
 
 export const heldRelics = ['pendulumBoots', 'ironCounterweight'];
 
 export const sheetSpeeds = {
   1: { 'ironward-0': 13, horologist: 10, 'sexton-2': 12, arbalest: 9,
     'pyre-3': 11, halberdier: 8, 'acolyte-4': 8, vanguard: 6, 'ironward-1': 4 },
-  2: { horologist: 11, 'sexton-3': 9, halberdier: 9, 'militia-0': 8,
-    arbalest: 8, 'ironward-2': 7, vanguard: 6, 'militia-1': 6, 'sexton-4': 5 },
+  2: { bombardier: 13, 'hound-4': 12, chronoblade: 11, halberdier: 8, vanguard: 6 },
 };
 
 function unit(state, id) {
@@ -42,7 +42,7 @@ function battleSheet() {
   startRound(state, { openingPassive: false, initiative: sheetSpeeds[1] });
   const vanguardToken = tokenAt(state, 8);
   // Retain the actual displacement for the rail's B8 annotation.
-  const previousShift = resolveShunt(state, vanguardToken, 2, {}, {
+  resolveShunt(state, vanguardToken, 2, {}, {
     damage: (...args) => applyDamage(state, ...args),
     heal: (...args) => applyHeal(state, ...args),
   });
@@ -51,27 +51,35 @@ function battleSheet() {
   const preview = forecast(state, actor, actor.skills[1], aim);
   if (!preview?.collateral?.some(impact => impact.id === acolyte.id)) throw new Error('Sheet 1 lost its Crash target');
   state.effects.length = 0;
-  return { state, view: { aim, preview, previousShift, skillIndex: 1, showMove: false } };
+  const pyreIntent = tokenAt(state, 5).intents[0];
+  const saved = state.units.filter(body => body.team === 'ally' && body.hp > 0 &&
+    pyreIntent.mask.some(point => point.x === body.x && point.y === body.y));
+  return { state: { ...preview.projected, undo: [] }, view: { aim, preview, skillIndex: 1, showMove: false,
+    hitstop: { before: state, saved: saved.length } } };
 }
 
-function courtyardSheet(briefing) {
-  const state = createState();
-  Object.assign(unit(state, 'ironward-2'), { x: 5, y: 4 });
-  if (!briefing) Object.assign(unit(state, 'halberdier'), { x: 7, y: 4 });
+function interceptSheet() {
+  const state = createState({ mapIndex: 4, deployed: ['halberdier', 'bombardier', 'chronoblade', 'vanguard'] });
   startRound(state, { openingPassive: false, initiative: sheetSpeeds[2] });
-  if (briefing) {
-    state.round = 0;
-    return { state, view: {} };
-  }
-  stageActiveBeat(state, 1, 'horologist');
-  if (!moveActive(state, { x: 2, y: 6 })) throw new Error('Sheet 2 opening move is blocked');
-  const sexton = tokenAt(state, 2);
-  Object.assign(sexton.intents[0], { name: 'Advance', skill: null, aim: null, mask: [], origin: { x: 9, y: 4 } });
-  waitTurn(state);
-  advance(state);
+  stageActiveBeat(state, 1, 'bombardier');
+  if (!moveActive(state, { x: 4, y: 3 })) throw new Error('Sheet 2 terrace move is blocked');
+  startRound(state, { openingPassive: false, initiative: sheetSpeeds[2] });
+  stageActiveBeat(state, 1, 'bombardier');
+  const actor = unit(state, 'bombardier');
+  const enemy = unit(state, 'hound-4');
+  const aim = { x: enemy.x, y: enemy.y };
+  const preview = forecast(state, actor, actor.skills[1], aim);
+  if (preview?.shunt?.events[0]?.kind !== 'Intercept') throw new Error('Sheet 2 lost its Ally Intercept');
   state.undo.length = 0;
   state.effects.length = 0;
-  return { state, view: { danger: true, showMove: true, showRange: true, skillIndex: 1, aim: { x: 8, y: 3 } } };
+  return { state, view: { danger: true, showMove: true, showRange: true, skillIndex: 1, aim, preview, intercept: true } };
+}
+
+function briefingSheet() {
+  const state = createState({ mapIndex: maps.length - 1 });
+  startRound(state);
+  state.round = 0;
+  return { state, view: {} };
 }
 
 function victorySheet() {
@@ -95,7 +103,7 @@ function victorySheet() {
   return { state, view: {} };
 }
 
-const sheets = [null, battleSheet, () => courtyardSheet(false), () => courtyardSheet(true), victorySheet];
+const sheets = [null, battleSheet, interceptSheet, briefingSheet, victorySheet];
 
 export function createSheet(number) {
   return sheets[number]?.() ?? null;

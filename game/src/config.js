@@ -1,8 +1,8 @@
 export const layout = {
   width: 1280, height: 720,
-  collisionRail: { x: 0, y: 0, width: 1280, height: 96 },
+  collisionRail: { x: 0, y: 0, width: 1280, height: 125 },
   board: { x: 0, y: 96, width: 792, height: 528, columns: 12, rows: 8, tile: 66 },
-  inspector: { x: 792, y: 96, width: 488, height: 528 },
+  inspector: { x: 792, y: 125, width: 488, height: 499 },
   forecast: { x: 0, y: 624, width: 1280, height: 72 },
   census: { x: 0, y: 696, width: 1280, height: 24 },
 };

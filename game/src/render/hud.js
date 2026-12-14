@@ -69,8 +69,10 @@ function railUnitName(state, unit) {
 }
 
 export function renderRail(ctx, state, view = {}) {
-  panel(ctx, 0, 0, 1280, 96, c.ink, null);
-  line(ctx, [[0, 94.5], [1280, 94.5]], c.brass);
+  const rail = layout.collisionRail.height;
+  panel(ctx, 0, 0, 1280, rail, c.ink, null);
+  panel(ctx, 8, 5, 1264, rail - 11, c.shadow, c.bronze);
+  line(ctx, [[0, rail - 2], [1280, rail - 2]], c.brass);
   if (state.phase === 'BRIEFING') {
     bell(ctx, 46, 44, 41);
     label(ctx, 'BELLSTRIKE', 75, 54, { size: 42, face: 'Georgia, serif', weight: 750 });
@@ -79,24 +81,37 @@ export function renderRail(ctx, state, view = {}) {
     label(ctx, 'CAMPAIGN  /  ' + state.map.id + ' OF ' + maps.length, 1250, 53, { color: c.ice, align: 'right', face: 'monospace' });
     return;
   }
-  const { centers, impact } = collisionLane(state, view);
-  const row = 44;
+  const { centers, impact: crash } = collisionLane(state, view);
+  const intercept = view.intercept && view.preview?.shunt?.events.find(event => event.kind === 'Intercept');
+  const impact = crash || intercept;
+  const row = 57;
   label(ctx, 'TURN', 18, 42, { face: 'monospace', color: c.brass });
   label(ctx, 'TRACK', 18, 58, { face: 'monospace', color: c.brass });
   line(ctx, [[92, row], [1250, row]], c.slate, 2);
+  for (const x of centers) for (const dx of [-26, -23, 23, 26]) {
+    line(ctx, [[x + dx, row - 3], [x + dx, row + 4]], c.bronze);
+  }
   const preview = view.preview;
   if (impact) {
     const from = centers[preview.shunt.from - 1], to = centers[impact.beat - 1];
     ctx.beginPath();
     ctx.moveTo(from + 8, row - 15);
     ctx.quadraticCurveTo((from + to) / 2, -12, to - 17, row - 15);
-    ctx.strokeStyle = c.brass;
+    const accent = intercept ? c.ice : c.brass;
+    ctx.strokeStyle = accent;
     ctx.lineWidth = 2;
     ctx.stroke();
-    polygon(ctx, [[to - 25, row - 15], [to - 17, row - 15], [to - 20, row - 23]], c.brass, null);
-    railPill(ctx, 'SHUNT +' + (preview.shunt.to - preview.shunt.from), (from + to) / 2, 2);
-    line(ctx, [[to, 20], [to, row - 20]], c.brass, 2);
-    railPill(ctx, impact.kind.toUpperCase() + ' +' + (impact.hits[0]?.amount ?? 6), to, 2);
+    polygon(ctx, [[to - 25, row - 15], [to - 17, row - 15], [to - 20, row - 23]], accent, null);
+    const shiftX = intercept ? from - 17 : (from + to) / 2;
+    railPill(ctx, 'SHUNT +' + (preview.shunt.to - preview.shunt.from), shiftX, 9, accent);
+    line(ctx, [[to, 26], [to, row - 20]], accent, 2);
+    railPill(ctx, intercept ? 'ALLY INTERCEPT! +' + impact.hits[0].amount : 'CRASH! +' + impact.hits[0].amount + ' EACH', to, 9, accent);
+    if (view.hitstop) {
+      ctx.save();
+      ctx.globalAlpha = .65;
+      for (const dy of [-4, 1, 6]) line(ctx, [[from + 24, row + dy], [to - 26 - Math.abs(dy) * 2, row + dy - 8]], c.brass, 2);
+      ctx.restore();
+    }
     if (impact.kind === 'Crash' && impact.beat < centers.length) {
       const bumpX = centers[impact.beat];
       ctx.save();
@@ -122,24 +137,29 @@ export function renderRail(ctx, state, view = {}) {
         line(ctx, [[left, row - 6], [left + 6, row], [left, row + 6]], c.brass, 2);
       }
     }
-    if (destination) starburst(ctx, x, row);
-    disc(ctx, x, row, 17, destination ? c.ink : active ? c.brass : !token || token.acted ? c.shadow : teamColor,
-      source || destination ? c.brass : token ? c.ink : c.steel);
-    label(ctx, 'B' + beat, x, row + 4, { align: 'center', face: 'monospace', size: 12,
-      color: active || token && !token.acted && !destination ? c.ink : c.parchment });
+    if (destination && crash) starburst(ctx, x, row);
+    if (destination && intercept) disc(ctx, x, row, 24, c.ice);
+    disc(ctx, x, row, 17, c.ink, source || (destination && crash) ? c.brass : token ? teamColor : c.steel);
+    if (unit) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, row, 15, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.globalAlpha = token.acted || (view.hitstop && source) ? .46 : 1;
+      drawUnit(ctx, unit, x, row + 8, .67);
+      ctx.restore();
+    }
+    label(ctx, 'B' + beat, x, row + 27, { align: 'center', face: 'monospace', size: 11, color: active ? c.brass : c.parchment });
     if (unit || token?.anchor) {
       const name = unit ? railUnitName(state, unit) : 'ANCHOR';
-      label(ctx, name, x, 76, { align: 'center', size: 11, face: 'monospace', color: token.team === 'enemy' ? '#ff9380' : teamColor, max: 88 });
+      label(ctx, name, x, 99, { align: 'center', size: 11, face: 'monospace', color: token.team === 'enemy' ? '#ff9380' : teamColor, max: 88 });
       const intent = token.intents.find(entry => entry.unitId === unit?.id);
       const call = intent?.name.split(' ')[0].toUpperCase();
-      const tag = view.previousShift?.to === beat ? 'FROM B' + view.previousShift.from :
-        source && intent ? call : destination && intent ? call + ' BROKEN' : intent?.broken ? 'BROKEN' :
+      const tag = intercept && destination ? 'COUNTER-STRIKE' :
+        source && intent ? (view.hitstop ? 'PYRE BROKEN' : call) : destination && intent ? call + ' BROKEN' : intent?.broken ? 'BROKEN' :
         token.acted && !token.anchor ? 'ACTED' : intent?.name.toUpperCase();
-      if (tag) label(ctx, tag, x, 90,
+      if (tag) label(ctx, tag, x, 113,
         { align: 'center', size: 11, face: 'monospace', color: source || destination ? c.brass : c.parchment, max: 88 });
-    } else if (view.previousShift?.from === beat) {
-      label(ctx, 'VACATED', x, 76, { align: 'center', size: 11, face: 'monospace', color: c.ice });
-      label(ctx, 'SHUNT → B' + view.previousShift.to, x, 90, { align: 'center', size: 11, face: 'monospace', color: c.parchment });
     }
   }
 }
@@ -162,20 +182,6 @@ const passiveText = {
 const abilityCount = classes.reduce((sum, hero) => sum + hero.skills.length + hero.variants.length + Number(Boolean(hero.passive)), 0);
 const enemyCount = enemies.filter(enemy => enemy.tier !== 'boss').length;
 
-export function renderCensusPills(ctx, state) {
-  if (state.phase === 'BRIEFING') return;
-  const y = ['VICTORY', 'DEFEAT'].includes(state.phase) ? 5 : 103;
-  const pills = [classes.length + ' CLASSES', abilityCount + ' ABILITIES', enemyCount + ' ENEMIES + BOSS',
-    maps.length + ' MAPS', relics.length + ' RELICS'];
-  let x = 812;
-  for (const text of pills) {
-    const width = text.length * 7.15 + 10;
-    panel(ctx, x, y, width, 20, c.ink, c.brass);
-    label(ctx, text, x + width / 2, y + 14, { align: 'center', face: 'monospace', size: 12, color: c.parchment, weight: 800 });
-    x += width + 4;
-  }
-}
-
 function briefing(ctx, state, view) {
   label(ctx, 'ROSTER ' + state.deployed.length + '/' + classes.length, 812, 134, { size: 21, face: 'Georgia, serif' });
   label(ctx, state.deployed.length + ' DEPLOYED', 1252, 134, { align: 'right', color: c.ice, face: 'monospace' });
@@ -184,7 +190,7 @@ function briefing(ctx, state, view) {
     const deployed = state.deployed.includes(hero.id);
     panel(ctx, x, y, w, h, c.ink, deployed ? c.ice : c.slate);
     drawUnit(ctx, { ...hero, team: 'ally' }, x + 29, y + 31, .72);
-    label(ctx, hero.name.toUpperCase() + ' / ' + hero.hero, x + 56, y + 17, { size: 11, max: 146 });
+    label(ctx, hero.name.toUpperCase() + ' / ' + hero.hero, x + 56, y + 17, { size: 11, max: 127 });
     label(ctx, hero.skills.length + ' skills + passive: ' + hero.passive.name, x + 56, y + 34, { size: 10, color: c.ice, max: 151 });
     label(ctx, 'HP ' + hero.hp + '  MV ' + hero.move + '  ARM ' + hero.armor + '  SPD ' + hero.speed,
       x + 56, y + 49, { size: 10, face: 'monospace', max: 151 });
@@ -205,8 +211,6 @@ function briefing(ctx, state, view) {
   label(ctx, contract.name, 826, 496, { size: 23, face: 'Georgia, serif' });
   const hp = contract.hostiles.reduce((sum, [id]) => sum + enemies.find(enemy => enemy.id === id).hp, 0);
   label(ctx, contract.objective + ' · ' + hp + ' HP · PAR ' + contract.par + ' / CAP ' + contract.cap, 826, 518, { size: 13 });
-  label(ctx, 'MAP ' + finale.id + ': TWIN-BEAT BOSS VESPER · ' + enemyCount + ' ENEMY TYPES', 826, 542,
-    { face: 'monospace', size: 12, color: c.brass, max: 414 });
   button(ctx, hudRegions.deploy, 'DEPLOY SQUAD  [ENTER]', state.deployed.length === deploymentSize, true);
 }
 
@@ -247,7 +251,20 @@ export function renderInspector(ctx, state, view = {}) {
     });
     label(ctx, actor.passive.name + '  /  ' + passiveText[actor.archetype], 812, 421, { size: 12, color: c.brass, max: 440 });
   }
-  if (view.preview?.hit) {
+  if (view.hitstop) {
+    const { target, collateral, remaining } = view.preview;
+    const hit = collateral[0];
+    const acolyte = view.hitstop.before.units.find(unit => unit.id === hit.id);
+    panel(ctx, 812, 434, 440, 108, c.ink, c.brass);
+    label(ctx, 'CRASH RESOLUTION', 826, 456, { size: 16, color: c.brass, face: 'Georgia, serif' });
+    label(ctx, target.name + ' ' + target.hp + '->' + remaining + ' KILL', 826, 477, { size: 13 });
+    label(ctx, acolyte.name + ' ' + acolyte.hp + '->' + hit.hp + ' · MEND BROKEN · B' + hit.event.beat + '->B' + (hit.event.beat + 1),
+      826, 498, { size: 13 });
+    label(ctx, 'PYRE CANCELLED · ' + view.hitstop.saved + ' ALLIES SAVED', 826, 520, { size: 13, color: c.ice, face: 'monospace' });
+    const held = state.relics.map(id => relics.find(relic => relic.id === id)?.name).filter(Boolean);
+    label(ctx, 'HELD RELICS · ' + held.join(' · '), 812, 563, { size: 12, color: c.ice, max: 440 });
+    button(ctx, { ...hudRegions.confirm, y: 577, h: 31 }, 'PINNING SHUNT LANDED · B5 → B7', true);
+  } else if (view.preview?.hit && !view.intercept) {
     const { target, collateral, remaining } = view.preview;
     label(ctx, 'TARGET  /  ' + target.name.toUpperCase(), 812, 456, { size: 13, color: c.ember, face: 'monospace' });
     label(ctx, target.hp + ' HP → ' + remaining + ' HP', 1252, 456, { align: 'right', face: 'monospace' });
@@ -263,10 +280,10 @@ export function renderInspector(ctx, state, view = {}) {
   } else {
     label(ctx, 'UPCOMING ENEMY INTENTS', 812, 451, { face: 'monospace', color: c.ember });
     const upcoming = state.tokens.filter(token => !token.acted).sort((a, b) => a.beat - b.beat)
-      .flatMap(token => token.intents.map(intent => ({ token, intent }))).slice(0, 6);
+      .flatMap(token => token.intents.map(intent => ({ token, intent }))).slice(0, 7);
     upcoming.forEach(({ token, intent }, index) => {
       const unit = state.units.find(body => body.id === intent.unitId);
-      label(ctx, 'B' + token.beat + '   ' + unit.name + '  /  ' + intent.name, 812, 473 + index * 21,
+      label(ctx, 'B' + token.beat + '   ' + unit.name + '  /  ' + intent.name, 812, 471 + index * 20,
         { size: 12, color: intent.broken ? c.steel : c.parchment, max: 215 });
       const skill = intent.skill;
       const victim = (intent.aim && unitAt(state, intent.aim)) ??
@@ -275,9 +292,14 @@ export function renderInspector(ctx, state, view = {}) {
       const math = net && net.terms.map(([value, name]) => (value < 0 ? ' - ' : ' + ') + Math.abs(value) + ' ' + name).join('');
       if (skill) label(ctx, intent.broken ? 'BROKEN' : net ?
         net.direct + ' DMG (' + net.base + (math || ' - 0 ARM') + ')' + (skill.knockback ? ' · KNOCKBACK' : '') :
-        skill.heal ? '+' + skill.heal + ' HP' : skill.damage ? skill.damage + ' DMG' : 'SHUNT ' + skill.shunt, 1252, 473 + index * 21,
+        skill.heal ? '+' + skill.heal + ' HP' : skill.damage ? skill.damage + ' DMG' : 'SHUNT ' + skill.shunt, 1252, 471 + index * 20,
       { size: 11, align: 'right', color: c.ember, face: 'monospace', max: 238 });
     });
+    if (view.intercept) {
+      const { hit, collisionDamage } = view.preview;
+      label(ctx, hit.math.direct + ' DIRECT + ' + collisionDamage + ' INTERCEPT · COUNTER-STRIKE', 812, 611,
+        { size: 12, color: c.ice, face: 'monospace' });
+    }
   }
 }
 
@@ -294,6 +316,25 @@ export function renderForecast(ctx, state, view = {}) {
     return;
   }
   const preview = view.preview;
+  if (view.hitstop) {
+    const formula = formatForecast(view.hitstop.before, preview).split(' | ')[2].replace(' DMG - KILL', ' DMG — KILL');
+    const collateral = preview.collateral[0];
+    const acolyte = view.hitstop.before.units.find(unit => unit.id === collateral.id);
+    const beat = collateral.event.beat;
+    label(ctx, formula, 18, y + 31, { size: 22, face: 'monospace', color: c.brass });
+    label(ctx, 'B' + beat + ' ACOLYTE -' + collateral.amount + ' · ' + acolyte.hp + '->' + collateral.hp +
+      ' HP · MEND BROKEN · B' + beat + '->B' + (beat + 1), 18, y + 55, { size: 14, face: 'monospace', color: c.ice });
+    return;
+  }
+  if (view.intercept) {
+    const { hit, shunt, total, target, remaining, collisionDamage } = preview;
+    const math = hit.math.base + ' BASE' + hit.math.terms.map(([n, name]) => (n < 0 ? ' - ' : ' + ') + Math.abs(n) + ' ' + name).join('');
+    label(ctx, 'B' + shunt.from + ' → B' + shunt.to + ' · ALLY INTERCEPT! +' + collisionDamage + ' · ' + hit.math.hit + '% HIT',
+      18, y + 26, { size: 16, face: 'monospace', color: c.ice });
+    label(ctx, math + ' + ' + collisionDamage + ' INTERCEPT = ' + total + ' DMG · ' + target.hp + ' → ' + remaining + ' HP',
+      18, y + 53, { size: 16, face: 'monospace', color: c.brass });
+    return;
+  }
   if (preview?.hit) {
     const parts = formatForecast(state, preview).split(' | ');
     const shift = parts[0].startsWith('SHUNT') ? parts.shift() : null;
@@ -348,7 +389,7 @@ export function renderCensus(ctx, state, view = {}) {
   const current = 'MAP ' + state.map.id + '/' + maps.length + ' ' + (closing || state.phase === 'BRIEFING' ? state.phase : 'R' + state.round + ' B' + state.beat);
   const count = (state.phase === 'BRIEFING' ? 'ROSTER ' : 'SQUAD ') + living('ally') + '/' + (state.phase === 'BRIEFING' ? classes.length : state.deployed.length) +
     '  ENEMIES ' + living('enemy') + '/' + state.units.filter(unit => unit.team === 'enemy').length;
-  const hotkeys = view.preview?.hit ? '[ENTER] FIRE [ESC] CANCEL [TAB] TARGET [1-3] SKILL' :
+  const hotkeys = view.hitstop ? 'PINNING SHUNT LANDED' : view.preview?.hit ? '[ENTER] FIRE [ESC] CANCEL [TAB] TARGET [1-3] SKILL' :
     state.phase === 'BRIEFING' ? '[CLICK] ROSTER  [ENTER] DEPLOY' :
     closing ? '[1–3] RELIC  [ENTER] CONTINUE  [R] REPLAY' : '[1–3] SKILL  [Z] UNDO  [T] DANGER  [SPACE] WAIT';
   label(ctx, anatomy, 12, y + 16, { size: 11, face: 'monospace', weight: 800 });

@@ -241,7 +241,7 @@ export function scoreBattle(state) {
     ['Enemy Intents Broken', state.stats.intentsBroken, score.intentsBroken],
     ['Rounds Spared', state.map.par - state.round + 4, score.roundsSpared],
     ['Surviving Squad', state.units.filter(unit => unit.team === 'ally' && unit.hp).length, score.surviving],
-    ['Gross Damage Taken', state.ledger.damageTaken, score.damageTaken],
+    ['Squad Damage Taken', state.ledger.damageTaken, score.damageTaken],
   ].map(([name, count, weight]) => ({ name, count, weight, points: count * weight }));
   const total = rows.reduce((sum, row) => sum + row.points, 0);
   const tiers = medals.map(medal => ({ ...medal, points: Math.ceil(state.map.parScore * medal.fraction) }));

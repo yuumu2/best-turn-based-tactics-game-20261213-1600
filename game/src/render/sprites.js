@@ -129,8 +129,11 @@ export function drawUnit(ctx, unit, x, y, size = 1) {
   ctx.translate(x, y);
   ctx.scale(size, size);
   ctx.beginPath();
-  ctx.ellipse(0, 17, 22, 7, 0, 0, Math.PI * 2);
-  ctx.fillStyle = c.shadow;
+  ctx.ellipse(3, 19, 24, 8, 0, 0, Math.PI * 2);
+  const shade = ctx.createRadialGradient(1, 19, 3, 3, 19, 24);
+  shade.addColorStop(0, '#141722b8');
+  shade.addColorStop(1, '#14172210');
+  ctx.fillStyle = shade;
   ctx.fill();
   if (form.animal) {
     if (form.paired) { ctx.save(); ctx.translate(1, -7); ctx.scale(.74, .74); hound(ctx, c.bronze, metal, -9); ctx.restore(); }
@@ -191,6 +194,12 @@ export function drawTerrain(ctx, code, x, y, size, parity) {
     line(ctx, [[x + 6, y + 54], [x + 60, y + 54]], code === '2' ? c.steel : c.shadow);
     line(ctx, [[joint, y + 54], [joint, y + size - 1]], code === '2' ? c.steel : c.shadow);
     if (code === '2') line(ctx, [[x + 1, y + size - 4], [x + size - 1, y + size - 4]], c.brass, 3);
+    ctx.save();
+    ctx.globalAlpha = .12;
+    const inset = parity ? 10 : 15;
+    line(ctx, [[x + inset, y + 24], [x + inset + size / 3, y + 24], [x + inset + size / 3 + 6, y + 27]],
+      code === '2' ? c.slate : c.parchment);
+    ctx.restore();
   }
 }
 
@@ -198,6 +207,11 @@ export function drawProp(ctx, code, x, y) {
   ctx.save();
   ctx.translate(x, y);
   if (code === 'P') {
+    const shade = ctx.createRadialGradient(9, 18, 2, 9, 18, 27);
+    shade.addColorStop(0, '#141722a0');
+    shade.addColorStop(1, '#14172200');
+    ctx.fillStyle = shade;
+    ctx.fillRect(-22, -7, 51, 39);
     polygon(ctx, [[-22, 18], [-12, 12], [13, 12], [22, 18], [12, 25], [-12, 25]], c.shadow);
     polygon(ctx, [[-15, -21], [0, -26], [15, -21], [15, 13], [0, 20], [-15, 13]], c.slate);
     polygon(ctx, [[0, -15], [15, -21], [15, 13], [0, 20]], c.shadow);
@@ -208,6 +222,12 @@ export function drawProp(ctx, code, x, y) {
     disc(ctx, 0, 7, 17, c.slate, c.brass);
     bell(ctx, 0, 7, 24);
   } else if (code === 'B') {
+    const glow = ctx.createRadialGradient(0, -4, 1, 0, -4, 31);
+    glow.addColorStop(0, '#ffd383b0');
+    glow.addColorStop(.5, '#e5aa5450');
+    glow.addColorStop(1, '#e5aa5400');
+    ctx.fillStyle = glow;
+    ctx.fillRect(-32, -33, 64, 64);
     polygon(ctx, [[-12, 5], [12, 5], [7, 12], [4, 14], [7, 21], [-7, 21], [-4, 14], [-7, 12]], c.bronze);
     polygon(ctx, [[-9, 5], [-13, -5], [-6, -2], [-5, -14], [0, -9], [6, -23], [9, -9], [13, -4], [8, 5]], c.ember);
     polygon(ctx, [[-5, 4], [-5, -4], [0, -1], [4, -12], [6, -2], [4, 4]], c.brass, null);

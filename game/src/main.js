@@ -4,9 +4,9 @@ import { canUseSkill, forecast } from './engine/combat.js';
 import { activeUnit, advance, createState, loadCampaign, moveActive, nextMap, phases, startBattle, toggleDeployment,
   undoAction, useSkill, waitTurn } from './engine/state.js';
 import { bindInput } from './input.js';
-import { renderBoard, tileCenter } from './render/board.js';
+import { renderBoard, screenTileCenter } from './render/board.js';
 import { renderDebrief } from './render/debrief.js';
-import { hudRegions, label, panel, renderCensus, renderCensusPills, renderForecast, renderInspector, renderRail } from './render/hud.js';
+import { hudRegions, label, panel, renderCensus, renderForecast, renderInspector, renderRail } from './render/hud.js';
 import { createSheet } from './sheets.js';
 
 const canvas = document.querySelector('#game');
@@ -123,7 +123,7 @@ function renderKeyboardFocus() {
     ctx.lineWidth = 2;
     ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
   } else if (state.phase === phases.BATTLE && view.cursor && !view.aim) {
-    const { x, y } = tileCenter(view.cursor);
+    const { x, y } = screenTileCenter(view.cursor);
     ctx.strokeStyle = c.brass;
     ctx.lineWidth = 2;
     ctx.strokeRect(x - 30, y - 30, 60, 60);
@@ -153,13 +153,13 @@ function frame(now) {
     syncView(prior);
   }
   view.flash = Math.max(0, Math.min(1, (flashUntil - now) / 260));
-  renderBoard(ctx, state, { ...view, showMove: view.showMove ?? !state.moved });
-  renderRail(ctx, state, view);
+  const scene = view.hitstop?.before ?? state;
+  renderBoard(ctx, scene, { ...view, showMove: view.showMove ?? !state.moved });
+  renderRail(ctx, scene, view);
   renderInspector(ctx, state, view);
   renderForecast(ctx, state, view);
   renderKeyboardFocus();
   renderDebrief(ctx, state);
-  renderCensusPills(ctx, state);
   renderCensus(ctx, state, view);
   if (view.help) renderHelp();
   globalThis.__BELLSTRIKE_READY__ = true;
