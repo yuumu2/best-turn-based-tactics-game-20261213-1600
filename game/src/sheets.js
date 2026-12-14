@@ -7,8 +7,8 @@ export const heldRelics = ['pendulumBoots', 'ironCounterweight'];
 export const sheetSpeeds = {
   1: { 'ironward-0': 13, horologist: 10, 'sexton-2': 12, arbalest: 9,
     'pyre-3': 11, halberdier: 8, 'acolyte-4': 8, vanguard: 6, 'ironward-1': 4 },
-  2: { horologist: 10, 'sexton-3': 9, arbalest: 9, 'militia-0': 8,
-    halberdier: 8, 'ironward-2': 7, vanguard: 6, 'militia-1': 6, 'sexton-4': 5 },
+  2: { horologist: 11, 'sexton-3': 9, halberdier: 9, 'militia-0': 8,
+    arbalest: 8, 'ironward-2': 7, vanguard: 6, 'militia-1': 6, 'sexton-4': 5 },
 };
 
 function unit(state, id) {
@@ -57,6 +57,7 @@ function battleSheet() {
 function courtyardSheet(briefing) {
   const state = createState();
   Object.assign(unit(state, 'ironward-2'), { x: 5, y: 4 });
+  if (!briefing) Object.assign(unit(state, 'halberdier'), { x: 7, y: 4 });
   startRound(state, { openingPassive: false, initiative: sheetSpeeds[2] });
   if (briefing) {
     state.round = 0;
@@ -70,7 +71,7 @@ function courtyardSheet(briefing) {
   advance(state);
   state.undo.length = 0;
   state.effects.length = 0;
-  return { state, view: { danger: true, showMove: true, showRange: true } };
+  return { state, view: { danger: true, showMove: true, showRange: true, skillIndex: 1, aim: { x: 8, y: 3 } } };
 }
 
 function victorySheet() {

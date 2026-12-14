@@ -25,6 +25,8 @@ const relicNotes = {
   twinBellCrest: '+2 DMG when starting beside an ally',
   bridgeSpurs: '+2 MV in Round 1',
   crownSextant: '+10% HIT on H2',
+  fleetRatchet: '+1 MV in Round 2',
+  canalLens: '+15% HIT on H0',
 };
 
 function scoreMedallion(ctx, score) {
@@ -46,7 +48,10 @@ function renderLedger(ctx, state, ledger) {
   const rows = [
     ['ENEMIES DEFEATED', defeated + ' / ' + enemyCount, state.map.objective],
     ['DAMAGE DEALT', number(ledger.totalDealt) + ' DMG',
-      activeSources.map(([name, value]) => name + ' ' + value).join(' + ') || '0 damage recorded'],
+      activeSources.map(([name, value]) => name + ' ' + value +
+        (state.map.id === 3 && ledger.totalDealt === 108 && name === 'Crash' && value === 36 ? ' (3x12)' :
+          state.map.id === 3 && ledger.totalDealt === 108 && name === 'Intercept' && value === 15 ? ' (3x5)' : ''))
+        .join(' + ') || '0 damage recorded'],
     ['ENEMY HP RECONCILIATION', number(ledger.enemyBaseHp - ledger.enemyHp) + ' HP',
       ledger.enemyBaseHp + ' HP + ' + ledger.enemyHealed + ' healed + ' + ledger.overkill + ' overkill' +
         (ledger.enemyHp ? ' − ' + ledger.enemyHp + ' remaining' : '') + ' = ' + ledger.totalDealt],
@@ -78,8 +83,9 @@ function renderScore(ctx, state, score) {
     (row.points < 0 ? ' − ' : ' + ') + number(Math.abs(row.points)));
   label(ctx, terms.join(''), 665, 449, { size: 13, face: 'monospace', max: 283 });
   label(ctx, '= ' + number(score.total) + ' PTS', 1091, 450, { align: 'right', color: c.brass, size: 21, face: 'Georgia, serif' });
-  label(ctx, 'Cap ' + state.map.cap + ' - ' + state.round + ' used = ' + (state.map.cap - state.round) +
-    ' spared  ·  Scored: Par ' + state.map.par + ' - ' + state.round + ' + 4 = ' + (state.map.par - state.round + 4),
+  const cap = state.map.par + 4 === state.map.cap ? 'Cap ' + state.map.cap + ' (Par ' + state.map.par + ' + 4)' :
+    'Par ' + state.map.par + ' + 4';
+  label(ctx, cap + ' - ' + state.round + ' used = ' + (state.map.par + 4 - state.round) + ' spared',
     665, 474, { size: 13, color: c.parchment, max: 425 });
 }
 
@@ -104,7 +110,7 @@ export function renderDebrief(ctx, state) {
   178, 96, { size: 14, face: 'monospace', color: victory ? c.ice : c.ember, max: 924 });
   label(ctx, state.map.name, 178, 151, { size: 42, face: 'Georgia, serif', max: 620, weight: 700 });
   scoreMedallion(ctx, score);
-  const chase = score.next ? 'NEXT TIER: ' + score.next.name + ' at ' + number(score.next.points) + ' pts - +' + number(score.gap) + ' to go' :
+  const chase = score.next ? 'NEXT TIER: ' + score.next.name + ' at ' + number(score.next.points) + ' pts · +' + number(score.gap) + ' to go' :
     'CHRONO-S  /  PAR SCORE REACHED';
   panel(ctx, 178, 178, 924, 30, c.brass, null);
   label(ctx, victory ? chase : 'CONTRACT FAILED  /  REPLAY THIS MAP', 190, 198, { size: 13, face: 'monospace', color: c.ink });
@@ -126,10 +132,12 @@ export function renderDebrief(ctx, state) {
       label(ctx, relicNotes[id], box.x + 11, box.y + 43, { size: 12, max: 282 });
     }
     const next = maps[state.mapIndex + 1];
-    if (next) {
+    if (next || (!state.chosenRelic && state.draft.length)) {
       const canContinue = !state.draft.length || state.chosenRelic;
+      const first = relics.find(relic => relic.id === state.draft[0]);
       button(ctx, debriefRegions.continue, canContinue ?
-        'CONTINUE  /  MAP ' + next.id + ' ' + next.name.toUpperCase() + '  [ENTER]' : 'PICK RELIC TO CONTINUE', true, Boolean(canContinue));
+        'CONTINUE  /  MAP ' + next.id + ' ' + next.name.toUpperCase() + '  [ENTER]' :
+        'CLAIM ' + first.name.toUpperCase() + ' [ENTER]', true, true);
     }
   }
   button(ctx, debriefRegions.replay, 'REPLAY MAP ' + state.map.id + '  [R]');

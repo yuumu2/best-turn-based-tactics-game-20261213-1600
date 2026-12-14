@@ -13,7 +13,7 @@ const move = createSheet(2);
 
 const expectedSlots = {
   1: ['ironward-0', 'horologist', 'sexton-2', 'arbalest', 'pyre-3', 'halberdier', 'acolyte-4', 'vanguard', 'ironward-1'],
-  2: ['horologist', 'sexton-3', 'arbalest', 'militia-0', 'halberdier', 'ironward-2', 'vanguard', 'militia-1', 'sexton-4'],
+  2: ['horologist', 'sexton-3', 'halberdier', 'militia-0', 'arbalest', 'ironward-2', 'vanguard', 'militia-1', 'sexton-4'],
 };
 
 for (const [number, sheet] of [[1, battle], [2, move]]) {
@@ -28,15 +28,18 @@ assert.equal(tokenAt(battle.state, 10).unitIds[0], 'vanguard');
 assert.deepEqual([battle.view.previousShift.from, battle.view.previousShift.to], [8, 10]);
 const collateral = battle.state.units.find(unit => unit.id === 'acolyte-4');
 assert.ok(battle.state.tiles.slice(0, collateral.y).every(row => row[collateral.x] !== 'P'));
-assert.equal(tokenAt(move.state, 3).unitIds[0], 'arbalest');
-assert.equal(move.state.activeId, 'arbalest');
+assert.equal(tokenAt(move.state, 3).unitIds[0], 'halberdier');
+assert.equal(move.state.activeId, 'halberdier');
 assert.equal(tileAt(move.state, move.state.units.find(unit => unit.id === 'arbalest')).elevation, 2);
 assert.ok(move.view.danger && move.view.showMove && move.view.showRange);
-const arbalest = move.state.units.find(unit => unit.id === 'arbalest');
+const halberdier = move.state.units.find(unit => unit.id === 'halberdier');
+assert.deepEqual([halberdier.x, halberdier.y], [7, 4]);
+assert.equal(tileAt(move.state, { x: 6, y: 4 }).shuntBonus, 1);
+assert.equal(halberdier.skills[move.view.skillIndex].shunt, 2);
 const militia = move.state.units.find(unit => unit.id === tokenAt(move.state, 4).unitIds[0]);
 const slash = tokenAt(move.state, 4).intents[0];
-assert.deepEqual([militia.x, militia.y, slash.aim?.x, slash.aim?.y], [8, 3, 3, 3]);
-assert.equal(attackMath(move.state, { ...militia, ...slash.origin }, arbalest, slash.skill).direct, 6);
+assert.deepEqual([militia.x, militia.y, slash.aim?.x, slash.aim?.y], [8, 3, 7, 4]);
+assert.equal(attackMath(move.state, { ...militia, ...slash.origin }, halberdier, slash.skill).direct, 5);
 const briefing = createSheet(3);
 assert.equal(briefing.state.phase, 'BRIEFING');
 assert.equal(briefing.state.deployed.length, 4);
@@ -69,9 +72,10 @@ assert.deepEqual([score.total, score.medal.name, score.next.name, score.next.poi
   [1305, 'PLATINUM', 'CHRONO-S', 1450, 145]);
 
 const abilities = classes.flatMap(hero => [...hero.skills, ...hero.variants, hero.passive]);
+assert.equal(new Set(abilities.map(ability => ability.name)).size, abilities.length);
 assert.deepEqual([classes.length, abilities.length, enemies.filter(enemy => enemy.tier !== 'boss').length,
   enemies.filter(enemy => enemy.tier === 'boss').length, maps.length, relics.length, statuses.length, Object.keys(terrain).length],
-  [6, 32, 15, 1, 12, 10, 6, 7]);
+  [8, 40, 18, 1, 15, 12, 6, 7]);
 assert.deepEqual([state.map.par, state.map.cap, ledger.enemyBaseHp], [5, 9, 101]);
 for (const [index, map] of maps.entries()) {
   assert.equal(map.id, index + 1);

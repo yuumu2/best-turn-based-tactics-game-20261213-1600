@@ -8,9 +8,9 @@
 
 A turn-based tactics game where units fight on both a 12x8 tile grid and the visible 12-Beat Turn Track: attacks SHUNT enemies rightward along the initiative rail, and colliding turn tokens trigger Timeline Crashes (+6 true damage and a broken telegraph) or Ally Intercepts (+5 free counter-strikes) — turn order itself is a physical collision board.
 
-Deploy four heroes and check the forecast before committing an attack. Pick a relic after each clear and chase the next medal threshold across twelve maps, ending with Vesper and his two Bell-Breakers.
+Deploy four heroes and check the forecast before committing an attack. Pick a relic after each clear and chase the next medal threshold across fifteen maps, ending with Vesper and his two Bell-Breakers.
 
-**6 CLASSES - 32 ABILITIES - 15 ENEMIES + TWIN-BEAT BOSS - 12 MAPS - 10 RELICS**
+**8 CLASSES - 40 ABILITIES - 18 ENEMIES + TWIN-BEAT BOSS - 15 MAPS - 12 RELICS**
 
 ## Play locally
 

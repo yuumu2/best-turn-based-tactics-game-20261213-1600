@@ -44,9 +44,9 @@ const forms = {
   militia: { width: 11, crest: 'cap', weapon: 'pike' },
   ironward: { width: 16, crest: 'crown', weapon: 'hammer', shield: true },
   sexton: { width: 10, crest: 'cap', weapon: 'crossbow' },
-  pyre: { width: 11, crest: 'hood', weapon: 'censer', mantle: true },
+  pyre: { width: 15, crest: 'horns', weapon: 'censer', mantle: true },
   hound: { animal: true, paired: false },
-  acolyte: { width: 10, crest: 'hood', weapon: 'bell', mantle: true },
+  acolyte: { width: 7, crest: 'crown', weapon: 'bell', mantle: true },
   breaker: { width: 16, crest: 'horns', weapon: 'hammer' },
   longbow: { width: 9, crest: 'plume', weapon: 'bow' },
   rustward: { width: 14, crest: 'cap', weapon: 'hammer', rusty: true },
@@ -56,6 +56,11 @@ const forms = {
   lancer: { width: 12, crest: 'horns', weapon: 'pike' },
   warden: { width: 17, crest: 'crown', weapon: 'hammer', shield: true, mantle: true },
   cantor: { width: 8, crest: 'plume', weapon: 'bell', mantle: true },
+  bellwright: { width: 17, crest: 'cap', weapon: 'hammer', hue: c.bronze },
+  wayfinder: { width: 8, crest: 'hood', weapon: 'bow', hue: c.moss },
+  clapper: { width: 20, crest: 'horns', weapon: 'mace', mantle: true, hue: c.bronze },
+  weaver: { width: 7, crest: 'plume', weapon: 'crossbow', hue: c.plum },
+  mourner: { width: 12, crest: 'hood', weapon: 'staff', mantle: true, hue: c.slate },
   vesper: { width: 14, crest: 'crown', weapon: 'staff', mantle: true, clock: true },
 };
 
@@ -116,7 +121,7 @@ function hound(ctx, color, trim, offset) {
 export function drawUnit(ctx, unit, x, y, size = 1) {
   const form = forms[unit.archetype ?? unit.id] ?? forms.militia;
   const ally = unit.team === 'ally';
-  const color = ally ? c.canal : (form.rusty ? c.bronze : c.ember);
+  const color = form.hue ?? (ally ? c.canal : (form.rusty ? c.bronze : c.ember));
   const metal = ally ? c.parchment : c.steel;
   const trim = ally ? c.ice : c.shadow;
   const w = form.width;

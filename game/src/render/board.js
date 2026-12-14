@@ -1,6 +1,6 @@
 import { layout, palette as c } from '../config.js';
 import { attackBounds, dangerRange, distance, halfCoverEdges, movementRange, neighbors, onBoard, tileAt, tileKey, unitAt } from '../engine/grid.js';
-import { beatFor, tokenAt } from '../engine/timeline.js';
+import { beatFor } from '../engine/timeline.js';
 import { disc, drawProp, drawStatusBadge, drawTerrain, drawUnit, line, polygon } from './sprites.js';
 
 const board = layout.board;
@@ -114,7 +114,7 @@ function drawDrops(ctx, state, view) {
   for (const [beat, unit] of [[view.preview.shunt.from, target], [impact.beat, other]]) {
     const center = tileCenter(unit);
     if (center.x !== centers[beat - 1]) continue;
-    const segment = [[center.x, board.y], [center.x, center.y - 20]];
+    const segment = [[center.x, board.y + 3], [center.x, center.y - 20]];
     line(ctx, segment, c.ink, 6);
     line(ctx, segment, c.brass, 3);
     disc(ctx, center.x, center.y - 20, 4, c.brass);
@@ -147,19 +147,28 @@ function foundryFloor(ctx, code, x, y, point) {
   for (let grate = 20; grate < 48; grate += 4) line(ctx, [[x + grate, y + 44], [x + grate, y + 51]], c.bronze);
 }
 
-function intentVector(ctx, state, actor, view) {
-  if (!view.showRange || state.map.id !== 1 || !actor) return;
-  const token = tokenAt(state, 4);
-  const intent = token?.intents.find(entry => !entry.broken && entry.skill?.damage);
-  const enemy = intent && state.units.find(unit => unit.id === intent.unitId && unit.hp > 0);
-  if (!enemy || !intent.mask.some(point => tileKey(point) === tileKey(actor))) return;
-  const from = tileCenter(enemy), to = tileCenter(actor);
-  ctx.save();
-  ctx.globalAlpha = .85;
-  ctx.setLineDash([7, 5]);
-  line(ctx, [[from.x, from.y - 9], [to.x + 17, to.y - 9]], c.ember, 2);
-  ctx.restore();
-  polygon(ctx, [[to.x + 17, to.y - 9], [to.x + 26, to.y - 13], [to.x + 26, to.y - 5]], c.ember, null);
+function intentVector(ctx, state, view) {
+  if (!view.showRange || state.map.id !== 1) return;
+  for (const token of state.tokens.filter(turn => !turn.acted)) {
+    for (const intent of token.intents.filter(entry => !entry.broken)) {
+      const enemy = state.units.find(unit => unit.id === intent.unitId && unit.hp > 0);
+      if (!enemy) continue;
+      const from = tileCenter(enemy), step = tileCenter(intent.origin), to = tileCenter(intent.aim ?? intent.origin);
+      if (distance(enemy, intent.origin)) {
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        line(ctx, [[from.x, from.y], [step.x, step.y]], c.ember, 2);
+        ctx.restore();
+        disc(ctx, step.x, step.y, 8, c.shadow, c.ember);
+        line(ctx, [[step.x - 3, step.y], [step.x + 3, step.y]], c.ember, 2);
+      }
+      if (intent.aim) {
+        line(ctx, [[step.x, step.y], [to.x, to.y]], c.ember, 2);
+        disc(ctx, to.x, to.y, 5, c.ember);
+      }
+      impactPill(ctx, 'B' + token.beat, to.x + 16, to.y - 26, c.ember);
+    }
+  }
 }
 
 function drawFigure(ctx, state, unit, view) {
@@ -192,7 +201,7 @@ function drawFigure(ctx, state, unit, view) {
   });
   if (selected || collateral) {
     const label = selected ? (view.preview.remaining ? view.preview.total + ' DMG' : 'KILL') : '-' + collateral.amount + ' BREAK';
-    impactPill(ctx, label, x, y - 38);
+    impactPill(ctx, label, x, y - 43);
   }
 }
 
@@ -212,13 +221,14 @@ export function renderBoard(ctx, state, view = {}) {
         for (const edge of halfCoverEdges(state, point)) {
           const midX = left + size / 2 + (edge.x - x) * 29, midY = top + size / 2 + (edge.y - y) * 29;
           const dx = (point.y - edge.y) * 5, dy = (edge.x - point.x) * 5;
-          line(ctx, [[midX - dx, midY - dy], [midX + dx, midY + dy]], c.parchment, 2);
+          line(ctx, [[midX - dx, midY - dy], [midX + dx, midY + dy]],
+            tileAt(state, point).elevation === 2 ? c.ink : c.parchment, 2);
         }
         ctx.font = 'bold 9px monospace';
         ctx.fillStyle = code === '2' ? c.slate : c.parchment;
         ctx.textAlign = 'left';
         const height = tileAt(state, point).elevation;
-        if (neighbors(point).some(edge => !tileAt(state, edge).impassable && tileAt(state, edge).elevation !== height)) {
+        if (code !== 'C' && neighbors(point).some(edge => !tileAt(state, edge).impassable && tileAt(state, edge).elevation !== height)) {
           ctx.fillText('H' + height, left + 5, top + 12);
         }
       }
@@ -227,7 +237,6 @@ export function renderBoard(ctx, state, view = {}) {
   if (state.phase === 'BRIEFING') {
     const points = state.map.deployment.map(([x, y]) => ({ x, y }));
     for (const point of points) tileFill(ctx, point, c.ice, .25);
-    outline(ctx, points, c.ice);
   }
   const danger = view.danger ? [...unionDanger(state).values()] : [];
   for (const point of danger) tileFill(ctx, point, c.ember, .14);
@@ -246,7 +255,7 @@ export function renderBoard(ctx, state, view = {}) {
     outline(ctx, reach, c.brass, 3, size / 2, c.ink);
   }
   if (state.phase !== 'BRIEFING') intentTiles(ctx, state);
-  intentVector(ctx, state, actor, view);
+  intentVector(ctx, state, view);
   drawDrops(ctx, state, view);
   if (actor && view.aim && onBoard(view.aim)) {
     const from = tileCenter(actor), to = tileCenter(view.aim);

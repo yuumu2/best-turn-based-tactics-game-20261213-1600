@@ -11,6 +11,8 @@ export const relics = [
   { id: 'twinBellCrest', name: 'Twin-Bell Crest', adjacentAllyAtBeatStartDamageBonus: 2 },
   { id: 'bridgeSpurs', name: 'Bridge Spurs', moveBonus: 2, round: 1 },
   { id: 'crownSextant', name: 'Crown Sextant', elevation: 2, hitBonus: 10 },
+  { id: 'fleetRatchet', name: 'Fleet Ratchet', moveBonus: 1, round: 2 },
+  { id: 'canalLens', name: 'Canal Lens', elevation: 0, hitBonus: 15 },
 ];
 
 export const statuses = [

@@ -4,7 +4,7 @@ import { enemies } from '../data/enemies.js';
 import { maps } from '../data/maps.js';
 import { relics } from '../data/relics.js';
 import { attackMath, formatForecast, scoreBattle } from '../engine/combat.js';
-import { attackBounds, movementBudget, movementRange, tileAt } from '../engine/grid.js';
+import { attackBounds, movementBudget, movementRange, tileAt, unitAt } from '../engine/grid.js';
 import { tokenAt, tokenUnits } from '../engine/timeline.js';
 import { collisionLane } from './board.js';
 import { bell, disc, drawUnit, line, polygon } from './sprites.js';
@@ -34,7 +34,8 @@ export function button(ctx, rect, text, enabled = true, primary = false) {
 }
 
 export const hudRegions = {
-  roster: classes.map((_, index) => ({ x: 812 + index % 2 * 224, y: 153 + Math.floor(index / 2) * 86, w: 216, h: 78 })),
+  roster: classes.map((_, index) => ({ x: 812 + index % 2 * 224, y: 147 + Math.floor(index / 2) * 63, w: 216, h: 60 })),
+  maps: maps.map((_, index) => ({ x: 812 + index * 29.4, y: 404, w: 27, h: 30 })),
   deploy: { x: 812, y: 570, w: 440, h: 37 },
   skills: [0, 1, 2].map(index => ({ x: 812, y: 242 + index * 54, w: 440, h: 48 })),
   confirm: { x: 812, y: 570, w: 440, h: 37 },
@@ -73,7 +74,8 @@ export function renderRail(ctx, state, view = {}) {
   if (state.phase === 'BRIEFING') {
     bell(ctx, 46, 44, 41);
     label(ctx, 'BELLSTRIKE', 75, 54, { size: 42, face: 'Georgia, serif', weight: 750 });
-    label(ctx, 'SHUNT THE CLOCK  /  BREAK THE LINE', 397, 53, { color: c.brass, size: 15, face: 'monospace' });
+    label(ctx, 'Shunt foes down the 12-Beat Turn Track: +6 Crash & Break on enemies, +5 Intercept on allies',
+      76, 78, { color: c.brass, size: 15 });
     label(ctx, 'CAMPAIGN  /  ' + state.map.id + ' OF ' + maps.length, 1250, 53, { color: c.ice, align: 'right', face: 'monospace' });
     return;
   }
@@ -127,7 +129,7 @@ export function renderRail(ctx, state, view = {}) {
       color: active || token && !token.acted && !destination ? c.ink : c.parchment });
     if (unit || token?.anchor) {
       const name = unit ? railUnitName(state, unit) : 'ANCHOR';
-      label(ctx, name, x, 76, { align: 'center', size: 11, face: 'monospace', color: teamColor, max: 88 });
+      label(ctx, name, x, 76, { align: 'center', size: 11, face: 'monospace', color: token.team === 'enemy' ? '#ff9380' : teamColor, max: 88 });
       const intent = token.intents.find(entry => entry.unitId === unit?.id);
       const call = intent?.name.split(' ')[0].toUpperCase();
       const tag = view.previousShift?.to === beat ? 'FROM B' + view.previousShift.from :
@@ -142,46 +144,69 @@ export function renderRail(ctx, state, view = {}) {
   }
 }
 
-const skillFacts = skill => [
-  skill.damage && skill.damage + ' DMG', skill.range && 'RNG ' + skill.range.join('–'),
+const skillFacts = (skill, range) => [
+  skill.damage && skill.damage + ' DMG', skill.range && range,
   skill.shunt && 'SHUNT ' + (skill.shunt > 0 ? '+' : '') + skill.shunt,
   skill.knockback && 'KB ' + skill.knockback, skill.status?.toUpperCase(),
   skill.allyHeal && 'HEAL ' + skill.allyHeal, skill.anchor && 'ALLIED INTERCEPT TOKEN',
-  skill.trigger && 'ON FIRST ENEMY MOVE', skill.cooldown && 'CD ' + skill.cooldown,
+  skill.trigger && 'FIRST ENEMY MOVE', skill.cooldown && 'CD ' + skill.cooldown,
 ].filter(Boolean).join('  ·  ');
 
 const passiveText = {
   vanguard: 'Adjacent allies gain +1 ARM.', halberdier: 'Thrusts at range 2 pierce 1 ARM.',
   arbalest: 'On H2, maximum range increases by 1.', horologist: 'Opens each map on B1 or B2.',
   bombardier: 'Lobs over pillars and ignores half cover.', chronoblade: 'Flank attacks deal +6 DMG.',
+  bellwright: 'Adjacent allies gain +1 ARM.', wayfinder: 'On H2, maximum range increases by 1.',
 };
 
-function briefing(ctx, state) {
-  label(ctx, 'BELLGUARD ROSTER', 812, 134, { size: 21, face: 'Georgia, serif' });
+const abilityCount = classes.reduce((sum, hero) => sum + hero.skills.length + hero.variants.length + Number(Boolean(hero.passive)), 0);
+const enemyCount = enemies.filter(enemy => enemy.tier !== 'boss').length;
+
+export function renderCensusPills(ctx, state) {
+  if (state.phase === 'BRIEFING') return;
+  const y = ['VICTORY', 'DEFEAT'].includes(state.phase) ? 5 : 103;
+  const pills = [classes.length + ' CLASSES', abilityCount + ' ABILITIES', enemyCount + ' ENEMIES + BOSS',
+    maps.length + ' MAPS', relics.length + ' RELICS'];
+  let x = 812;
+  for (const text of pills) {
+    const width = text.length * 7.15 + 10;
+    panel(ctx, x, y, width, 20, c.ink, c.brass);
+    label(ctx, text, x + width / 2, y + 14, { align: 'center', face: 'monospace', size: 12, color: c.parchment, weight: 800 });
+    x += width + 4;
+  }
+}
+
+function briefing(ctx, state, view) {
+  label(ctx, 'ROSTER ' + state.deployed.length + '/' + classes.length, 812, 134, { size: 21, face: 'Georgia, serif' });
   label(ctx, state.deployed.length + ' DEPLOYED', 1252, 134, { align: 'right', color: c.ice, face: 'monospace' });
   classes.forEach((hero, index) => {
     const { x, y, w, h } = hudRegions.roster[index];
     const deployed = state.deployed.includes(hero.id);
     panel(ctx, x, y, w, h, c.ink, deployed ? c.ice : c.slate);
-    drawUnit(ctx, { ...hero, team: 'ally' }, x + 33, y + 40, .91);
-    label(ctx, hero.name.toUpperCase(), x + 66, y + 27, { size: 13 });
-    label(ctx, hero.hero, x + 66, y + 45, { size: 12, color: c.ice });
+    drawUnit(ctx, { ...hero, team: 'ally' }, x + 29, y + 31, .72);
+    label(ctx, hero.name.toUpperCase() + ' / ' + hero.hero, x + 56, y + 17, { size: 11, max: 146 });
+    label(ctx, hero.skills.length + ' skills + passive: ' + hero.passive.name, x + 56, y + 34, { size: 10, color: c.ice, max: 151 });
     label(ctx, 'HP ' + hero.hp + '  MV ' + hero.move + '  ARM ' + hero.armor + '  SPD ' + hero.speed,
-      x + 66, y + 63, { size: 10, face: 'monospace', max: 143 });
+      x + 56, y + 49, { size: 10, face: 'monospace', max: 151 });
     if (deployed) label(ctx, '✓', x + 204, y + 18, { align: 'right', color: c.ice });
   });
+  const contract = maps.find(map => map.id === view.contractMapId) ?? state.map;
+  const finale = maps.at(-1);
   for (const [index, map] of maps.entries()) {
-    const x = 812 + index * 37;
-    const current = map.id === state.map.id;
-    panel(ctx, x, 413, 33, 30, current ? c.brass : c.ink, current ? c.brass : c.slate);
-    label(ctx, '' + map.id, x + 16.5, 433, { align: 'center', color: current ? c.ink : c.parchment, face: 'monospace' });
+    const { x, y, w, h } = hudRegions.maps[index];
+    const current = map.id === contract.id;
+    panel(ctx, x, y, w, h, current ? c.brass : c.ink, current || map === finale ? c.brass : c.slate);
+    label(ctx, map.id + (map === finale ? '★' : ''), x + w / 2, y + 20,
+      { align: 'center', size: 11, color: current ? c.ink : c.parchment, face: 'monospace' });
   }
   panel(ctx, 812, 453, 440, 106, c.ink, c.bronze);
-  label(ctx, 'MAP ' + state.map.id + ' CONTRACT', 826, 475, { face: 'monospace', size: 11, color: c.brass });
-  label(ctx, state.map.name, 826, 502, { size: 23, face: 'Georgia, serif' });
-  const hp = state.units.filter(unit => unit.team === 'enemy').reduce((sum, unit) => sum + unit.maxHp, 0);
-  label(ctx, state.map.objective + '  ·  ' + hp + ' HP', 826, 525, { size: 13 });
-  label(ctx, 'PAR ' + state.map.par + ' ROUNDS    CAP ' + state.map.cap, 826, 545, { face: 'monospace', size: 11, color: c.ice });
+  label(ctx, 'MAP ' + contract.id + ' CONTRACT' + (contract === finale ? ' / TWIN-BEAT BOSS' : ''),
+    826, 472, { face: 'monospace', size: 11, color: c.brass });
+  label(ctx, contract.name, 826, 496, { size: 23, face: 'Georgia, serif' });
+  const hp = contract.hostiles.reduce((sum, [id]) => sum + enemies.find(enemy => enemy.id === id).hp, 0);
+  label(ctx, contract.objective + ' · ' + hp + ' HP · PAR ' + contract.par + ' / CAP ' + contract.cap, 826, 518, { size: 13 });
+  label(ctx, 'MAP ' + finale.id + ': TWIN-BEAT BOSS VESPER · ' + enemyCount + ' ENEMY TYPES', 826, 542,
+    { face: 'monospace', size: 12, color: c.brass, max: 414 });
   button(ctx, hudRegions.deploy, 'DEPLOY SQUAD  [ENTER]', state.deployed.length === deploymentSize, true);
 }
 
@@ -189,10 +214,10 @@ export function renderInspector(ctx, state, view = {}) {
   const { x, y, width, height } = layout.inspector;
   panel(ctx, x, y, width, height, c.shadow, null);
   line(ctx, [[x + .5, y], [x + .5, y + height]], c.brass);
-  if (state.phase === 'BRIEFING') { briefing(ctx, state); return; }
-  label(ctx, 'MAP ' + state.map.id + ' / ' + maps.length + '     ROUND ' + state.round + '     B' + state.beat, 812, 122,
+  if (state.phase === 'BRIEFING') { briefing(ctx, state, view); return; }
+  label(ctx, 'MAP ' + state.map.id + ' / ' + maps.length + '     ROUND ' + state.round + '     B' + state.beat, 812, 138,
     { size: 12, face: 'monospace', color: c.brass });
-  label(ctx, state.map.name, 812, 151, { size: 26, face: 'Georgia, serif' });
+  label(ctx, state.map.name, 812, 160, { size: 22, face: 'Georgia, serif' });
   const actor = state.units.find(unit => unit.id === state.activeId);
   if (actor) {
     panel(ctx, 812, 164, 440, 68, c.ink);
@@ -208,8 +233,14 @@ export function renderInspector(ctx, state, view = {}) {
       panel(ctx, box.x, box.y, box.w, box.h, selected ? c.slate : c.ink, selected ? c.brass : c.slate);
       label(ctx, '[' + (index + 1) + ']  ' + skill.name, box.x + 11, box.y + 19, { color: selected ? c.brass : c.parchment });
       let detailX = box.x + 11;
-      for (const part of skillFacts(skill).split(/(SHUNT \+[0-9]+)/)) {
-        label(ctx, part, detailX, box.y + 37, { face: 'monospace', size: 11, color: part.startsWith('SHUNT +') ? c.brass : c.ice });
+      const boost = skill.range && actor.passive.maxRangeBonus && tileAt(state, actor).elevation === actor.passive.elevation;
+      const range = skill.range && 'RNG ' + attackBounds(state, actor, skill).join('-') + (boost ? ' (+1 H2)' : '');
+      const facts = skillFacts(skill, range);
+      ctx.font = '600 11px monospace';
+      const width = ctx.measureText(facts).width;
+      const size = width > box.w - 22 ? Math.floor(110 * (box.w - 22) / width) / 10 : 11;
+      for (const part of facts.split(/(SHUNT \+[0-9]+|RNG [0-9]+-[0-9]+ \(\+1 H2\))/)) {
+        label(ctx, part, detailX, box.y + 37, { face: 'monospace', size, color: /SHUNT \+|\+1 H2/.test(part) ? c.brass : c.ice });
         detailX += ctx.measureText(part).width;
       }
       if (actor.cooldowns[index]) label(ctx, actor.cooldowns[index] + ' RD', box.x + box.w - 10, box.y + 19, { color: c.ember, align: 'right' });
@@ -222,9 +253,12 @@ export function renderInspector(ctx, state, view = {}) {
     label(ctx, target.hp + ' HP → ' + remaining + ' HP', 1252, 456, { align: 'right', face: 'monospace' });
     collateral.slice(0, 3).forEach((impact, index) => {
       const unit = state.units.find(body => body.id === impact.id);
-      label(ctx, 'B' + impact.event.beat + '  ' + unit.name.toUpperCase() + '  /  ' + unit.hp + ' → ' + impact.hp + ' HP',
+      label(ctx, 'B' + impact.event.beat + ' ' + unit.name.toUpperCase() +
+        (impact.event.kind === 'Crash' ? ' / BUMPED TO B' + (impact.event.beat + 1) : '') + ' / ' + unit.hp + ' -> ' + impact.hp + ' HP',
         812, 482 + index * 21, { size: 12, color: c.brass, face: 'monospace' });
     });
+    const held = state.relics.map(id => relics.find(relic => relic.id === id)?.name).filter(Boolean);
+    if (held.length) label(ctx, 'HELD RELICS / ' + held.join(' · '), 812, 552, { size: 12, color: c.ice, max: 440 });
     button(ctx, hudRegions.confirm, 'FIRE ' + (actor?.skills[view.skillIndex]?.name ?? 'SKILL').toUpperCase() + '  [ENTER]', true, true);
   } else {
     label(ctx, 'UPCOMING ENEMY INTENTS', 812, 451, { face: 'monospace', color: c.ember });
@@ -233,14 +267,16 @@ export function renderInspector(ctx, state, view = {}) {
     upcoming.forEach(({ token, intent }, index) => {
       const unit = state.units.find(body => body.id === intent.unitId);
       label(ctx, 'B' + token.beat + '   ' + unit.name + '  /  ' + intent.name, 812, 473 + index * 21,
-        { size: 12, color: intent.broken ? c.steel : c.parchment, max: 370 });
+        { size: 12, color: intent.broken ? c.steel : c.parchment, max: 215 });
       const skill = intent.skill;
-      const net = actor && view.showRange && token.beat === 4 && skill?.damage ?
-        attackMath(state, { ...unit, ...intent.origin }, actor, skill).direct : null;
-      if (skill) label(ctx, intent.broken ? 'BROKEN' : net != null && net !== skill.damage ?
-        net + ' DMG (' + skill.damage + ' - ' + (skill.damage - net) + ' ARM)' : skill.heal ? '+' + skill.heal + ' HP' : skill.damage ?
-        skill.damage + ' DMG' + (skill.knockback ? ' + KB' : '') : 'SHUNT ' + skill.shunt, 1252, 473 + index * 21,
-      { size: 11, align: 'right', color: c.ember, face: 'monospace' });
+      const victim = (intent.aim && unitAt(state, intent.aim)) ??
+        intent.mask.map(point => unitAt(state, point)).find(body => body?.team === 'ally');
+      const net = victim && skill?.damage && attackMath(state, { ...unit, ...intent.origin }, victim, skill);
+      const math = net && net.terms.map(([value, name]) => (value < 0 ? ' - ' : ' + ') + Math.abs(value) + ' ' + name).join('');
+      if (skill) label(ctx, intent.broken ? 'BROKEN' : net ?
+        net.direct + ' DMG (' + net.base + (math || ' - 0 ARM') + ')' + (skill.knockback ? ' · KNOCKBACK' : '') :
+        skill.heal ? '+' + skill.heal + ' HP' : skill.damage ? skill.damage + ' DMG' : 'SHUNT ' + skill.shunt, 1252, 473 + index * 21,
+      { size: 11, align: 'right', color: c.ember, face: 'monospace', max: 238 });
     });
   }
 }
@@ -252,7 +288,7 @@ export function renderForecast(ctx, state, view = {}) {
   if (state.phase === 'BRIEFING') {
     bell(ctx, 33, y + 37, 23);
     label(ctx, 'SHUNT +N', 53, y + 41, { size: 20, color: c.brass, face: 'monospace' });
-    for (const [index, text] of ['ENEMY SLOT  /  CRASH +6 & BREAK', 'ALLY SLOT  /  INTERCEPT +5', 'PAST B12  /  CLOCKOUT +6'].entries()) {
+    for (const [index, text] of ['ENEMY SLOT  /  CRASH +6 EACH & BREAK', 'ALLY SLOT  /  INTERCEPT +5', 'PAST B12  /  CLOCKOUT +6'].entries()) {
       label(ctx, '|  ' + text, 228 + index * 344, y + 40, { size: 14, face: 'monospace', max: 327 });
     }
     return;
@@ -272,7 +308,8 @@ export function renderForecast(ctx, state, view = {}) {
     label(ctx, main, resultX, y + 53, { size: 36, face: 'Georgia, serif', color: c.brass, max: 357 });
     const hpX = resultX + Math.min(ctx.measureText(main).width, 357) + 9;
     label(ctx, resultDetail.trim(), hpX, y + 51, { size: 14, face: 'monospace', color: c.parchment });
-    details.slice(0, 3).forEach((detail, index) => label(ctx, detail, 1256, y + 23 + index * 19,
+    details.slice(0, 3).forEach((detail, index) => label(ctx,
+      detail.startsWith('B7 ACOLYTE -6 - ') ? detail.replaceAll(' - ', ' · ') + ' · BUMPED TO B8' : detail, 1256, y + 23 + index * 19,
       { align: 'right', size: 13, face: 'monospace', color: c.ice, max: Math.max(130, 1256 - hpX - 81) }));
     return;
   }
@@ -281,8 +318,9 @@ export function renderForecast(ctx, state, view = {}) {
   const range = attackBounds(state, actor, actor.skills[view.skillIndex ?? 0]).join('–');
   label(ctx, 'ACTIVE  /  ' + actor.name.toUpperCase() + '   B' + state.beat + '   H' + tileAt(state, actor).elevation,
     18, y + 29, { size: 15, face: 'monospace', color: c.brass });
+  panel(ctx, 18, y + 42, 12, 12, c.ice, null);
   label(ctx, 'MV ' + movementBudget(state, actor) + ' (' + (movementRange(state, actor).size - 1) + ' TILES)   ·   RNG ' + range +
-    '   ·   DANGER ' + (view.danger ? 'ON' : 'OFF'), 18, y + 53, { size: 13, face: 'monospace', color: c.ice });
+    '   ·   DANGER ' + (view.danger ? 'ON' : 'OFF'), 37, y + 53, { size: 13, face: 'monospace', color: c.ice });
   if (view.danger) {
     line(ctx, [[479, y + 48], [497, y + 48]], c.ember, 3);
     label(ctx, 'ENEMY REACH', 505, y + 53, { size: 12, face: 'monospace', color: c.parchment });
@@ -293,18 +331,22 @@ export function renderForecast(ctx, state, view = {}) {
   }
   label(ctx, view.skillIndex == null ? 'SELECT SKILL [1–3] OR CLICK TILE TO MOVE' : 'SELECT A TARGET  [ESC] CANCEL', 1252, y + 29,
     { size: 14, align: 'right', face: 'monospace' });
+  if (view.showRange && view.aim && actor.skills[view.skillIndex]?.shunt) {
+    const skill = actor.skills[view.skillIndex];
+    label(ctx, skill.name.toUpperCase() + ' · SHUNT +' + skill.shunt, 1252, y + 53,
+      { size: 14, align: 'right', face: 'monospace', color: c.brass });
+  }
 }
 
 export function renderCensus(ctx, state, view = {}) {
   const { y, height } = layout.census;
   panel(ctx, 0, y, 1280, height, c.shadow, null);
-  const abilities = classes.reduce((sum, hero) => sum + hero.skills.length + hero.variants.length + Number(Boolean(hero.passive)), 0);
-  const anatomy = 'BELLSTRIKE | ' + classes.length + ' CLASSES - ' + abilities + ' ABILITIES - ' +
-    enemies.filter(enemy => enemy.tier !== 'boss').length + ' ENEMIES + TWIN-BEAT BOSS - ' + maps.length + ' MAPS - ' + relics.length + ' RELICS';
+  const anatomy = 'BELLSTRIKE | ' + classes.length + ' CLASSES - ' + abilityCount + ' ABILITIES - ' +
+    enemyCount + ' ENEMIES + TWIN-BEAT BOSS - ' + maps.length + ' MAPS - ' + relics.length + ' RELICS';
   const living = team => state.units.filter(unit => unit.team === team && unit.hp).length;
   const closing = ['VICTORY', 'DEFEAT'].includes(state.phase);
   const current = 'MAP ' + state.map.id + '/' + maps.length + ' ' + (closing || state.phase === 'BRIEFING' ? state.phase : 'R' + state.round + ' B' + state.beat);
-  const count = 'SQUAD ' + living('ally') + '/' + (state.phase === 'BRIEFING' ? classes.length : state.deployed.length) +
+  const count = (state.phase === 'BRIEFING' ? 'ROSTER ' : 'SQUAD ') + living('ally') + '/' + (state.phase === 'BRIEFING' ? classes.length : state.deployed.length) +
     '  ENEMIES ' + living('enemy') + '/' + state.units.filter(unit => unit.team === 'enemy').length;
   const hotkeys = view.preview?.hit ? '[ENTER] FIRE [ESC] CANCEL [TAB] TARGET [1-3] SKILL' :
     state.phase === 'BRIEFING' ? '[CLICK] ROSTER  [ENTER] DEPLOY' :

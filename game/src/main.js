@@ -6,7 +6,7 @@ import { activeUnit, advance, createState, loadCampaign, moveActive, nextMap, ph
 import { bindInput } from './input.js';
 import { renderBoard, tileCenter } from './render/board.js';
 import { renderDebrief } from './render/debrief.js';
-import { hudRegions, label, panel, renderCensus, renderForecast, renderInspector, renderRail } from './render/hud.js';
+import { hudRegions, label, panel, renderCensus, renderCensusPills, renderForecast, renderInspector, renderRail } from './render/hud.js';
 import { createSheet } from './sheets.js';
 
 const canvas = document.querySelector('#game');
@@ -159,6 +159,7 @@ function frame(now) {
   renderForecast(ctx, state, view);
   renderKeyboardFocus();
   renderDebrief(ctx, state);
+  renderCensusPills(ctx, state);
   renderCensus(ctx, state, view);
   if (view.help) renderHelp();
   globalThis.__BELLSTRIKE_READY__ = true;

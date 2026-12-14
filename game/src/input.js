@@ -104,14 +104,19 @@ export function bindInput(canvas, game) {
     const point = pointer(event);
     if (state.phase === phases.BRIEFING) {
       const index = hudRegions.roster.findIndex(box => inside(point, box));
+      const mapIndex = hudRegions.maps.findIndex(box => inside(point, box));
       if (index >= 0) { rosterIndex = index; game.toggleHero(classes[index].id); }
+      else if (mapIndex >= 0) view.contractMapId = mapIndex + 1;
       else if (inside(point, hudRegions.deploy)) game.deploy();
       return;
     }
     if (state.phase === phases.VICTORY || state.phase === phases.DEFEAT) {
       const index = debriefRegions.relics.findIndex(box => inside(point, box));
       if (index >= 0) chooseRelic(state, state.draft[index]);
-      else if (inside(point, debriefRegions.continue)) game.continue(false);
+      else if (inside(point, debriefRegions.continue)) {
+        if (state.phase === phases.VICTORY && !state.chosenRelic && state.draft.length) chooseRelic(state, state.draft[0]);
+        else game.continue(false);
+      }
       else if (inside(point, debriefRegions.replay)) game.continue(true);
       return;
     }
@@ -175,7 +180,10 @@ export function bindInput(canvas, game) {
     if (state.phase === phases.VICTORY || state.phase === phases.DEFEAT) {
       if (index >= 0) chooseRelic(state, state.draft[index]);
       else if (key === 'r') game.continue(true);
-      else if (key === 'Enter') game.continue(false);
+      else if (key === 'Enter') {
+        if (state.phase === phases.VICTORY && !state.chosenRelic && state.draft.length) chooseRelic(state, state.draft[0]);
+        else game.continue(false);
+      }
       else if (key === 'z') game.undo();
       return;
     }

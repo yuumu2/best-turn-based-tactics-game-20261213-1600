@@ -39,7 +39,6 @@ export const classes = [
     passive: { name: 'Metronome', mapOpeningBeats: [1, 2] },
     variants: [
       { name: 'Mercy Chime', target: 'ally', range: [1, 3], heal: 5, cooldown: 2 },
-      { name: 'Stopwork', damage: 4, hit: 100, range: [1, 4], shunt: 3, cooldown: 3 },
     ],
     skills: [
       { name: 'Chronal Spark', damage: 7, hit: 100, range: [1, 4], shunt: 1 },
@@ -53,7 +52,6 @@ export const classes = [
     passive: { name: 'Arc Shell', lob: true, ignoresCover: true },
     variants: [
       { name: 'Ember Canister', damage: 5, hit: 100, range: [2, 4], area: 'cross', status: 'burn', cooldown: 2 },
-      { name: 'Breach Shot', damage: 10, hit: 100, range: [2, 4], destroysPillar: true, cooldown: 2 },
     ],
     skills: [
       { name: 'Brass Mortar', damage: 8, hit: 100, range: [2, 4], area: 'cross', splashDamage: 4 },
@@ -71,5 +69,27 @@ export const classes = [
       { name: 'Step-Slip', damage: 7, hit: 95, range: [1, 3], teleport: 'behindTarget', shunt: 2, cooldown: 2 },
       { name: 'Midnight Sever', damage: 11, hit: 95, range: [1, 1], bonusAgainst: ['staggered', 'exposed'], bonusDamage: 4, shunt: 1, cooldown: 3 },
     ],
+  },
+  {
+    id: 'bellwright', name: 'Bellwright', hero: 'Iona Flint',
+    hp: 21, move: 3, range: [1, 3], armor: 2, speed: 7,
+    passive: { name: 'Lap Weld', adjacentAllyArmor: 1 },
+    skills: [
+      { name: 'Tuning Fork', damage: 7, hit: 95, range: [1, 2], shunt: 1 },
+      { name: 'Quench', target: 'ally', range: [1, 3], heal: 5, cooldown: 2 },
+      { name: 'Casting Bell', damage: 7, hit: 100, range: [2, 3], area: 'cross', status: 'burn', cooldown: 3 },
+    ],
+    variants: [{ name: 'Bell Rivet', damage: 8, hit: 95, range: [1, 2], status: 'exposed', cooldown: 2 }],
+  },
+  {
+    id: 'wayfinder', name: 'Wayfinder', hero: 'Neris Reed',
+    hp: 16, move: 5, range: [2, 4], armor: 1, speed: 9,
+    passive: { name: 'High Bearings', elevation: 2, maxRangeBonus: 1 },
+    skills: [
+      { name: 'Reed Dart', damage: 7, hit: 85, range: [2, 4] },
+      { name: 'Tide Marker', damage: 8, hit: 85, range: [2, 4], shunt: 2, status: 'pinned', cooldown: 2 },
+      { name: 'Trail Lantern', damage: 5, hit: 100, range: [1, 3], area: 'cross', status: 'exposed', cooldown: 3 },
+    ],
+    variants: [{ name: 'Wake Dart', damage: 6, hit: 85, range: [2, 5], shunt: 1, cooldown: 2 }],
   },
 ];

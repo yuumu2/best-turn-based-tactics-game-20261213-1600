@@ -84,6 +84,21 @@ export const enemies = [
     ],
   },
   {
+    id: 'clapper', name: 'Clapper Brute', tier: 'elite',
+    hp: 26, move: 3, range: [1, 1], armor: 2, speed: 5,
+    intents: [{ name: 'Clapper Drop', damage: 12, hit: 95, shunt: 1, knockback: 1 }],
+  },
+  {
+    id: 'weaver', name: 'Wire Weaver', tier: 'regular',
+    hp: 15, move: 4, range: [2, 4], armor: 0, speed: 9,
+    intents: [{ name: 'Trip Wire', damage: 6, hit: 85, status: 'jammed' }],
+  },
+  {
+    id: 'mourner', name: 'Ash Mourner', tier: 'regular',
+    hp: 18, move: 3, range: [1, 3], armor: 1, speed: 6,
+    intents: [{ name: 'Ash Wake', damage: 7, hit: 100, area: 'cross', status: 'burn' }],
+  },
+  {
     id: 'vesper', name: 'Arch-Horologer Vesper', tier: 'boss',
     hp: 48, move: 4, range: [1, 4], armor: 2, speed: 10,
     twinBeats: [2, 8], clockoutAnchor: { beat: 8, breaksWhenHitOrStaggered: 2 },

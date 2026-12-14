@@ -173,7 +173,37 @@ export const maps = [
     hostiles: [['cantor', 9, 2], ['cantor', 9, 5], ['warden', 8, 3], ['warden', 8, 4], ['sapper', 7, 1], ['lancer', 7, 6]],
   },
   {
-    id: 12, name: 'The Thirteenth Bell', par: 7, cap: 12, parScore: 1500,
+    id: 12, name: 'Clapper Yard', par: 7, cap: 11, parScore: 1730,
+    objective: 'Break the clapper guard',
+    rows: [
+      '111222222111', '11222BB22211', '11P111111P11', '1111C11C1111',
+      '111111111111', '11P111111P11', '112222222211', '000011110000',
+    ],
+    deployment: [[1, 2], [1, 3], [1, 4], [1, 5]],
+    hostiles: [['clapper', 7, 2], ['clapper', 7, 5], ['weaver', 8, 3], ['weaver', 8, 4], ['mourner', 10, 4]],
+  },
+  {
+    id: 13, name: 'Sluice of Wires', par: 7, cap: 12, parScore: 1770,
+    objective: 'Clear the sluice defenses',
+    rows: [
+      '111100001111', '112200002211', '11111C111111', '10P000000P01',
+      '111111111111', '1122XXXX2211', '11111B111111', '111100001111',
+    ],
+    deployment: [[1, 1], [1, 2], [1, 4], [1, 6]],
+    hostiles: [['weaver', 8, 2], ['weaver', 8, 4], ['clapper', 7, 4], ['mourner', 10, 2], ['mourner', 10, 6], ['lancer', 9, 6]],
+  },
+  {
+    id: 14, name: 'Ash Processional', par: 8, cap: 12, parScore: 1810,
+    objective: 'Clear the mourners’ procession',
+    rows: [
+      '001222222100', '011B1111B110', '01P122221P10', '011222222110',
+      '011222222110', '01P122221P10', '011B1111B110', '001222222100',
+    ],
+    deployment: [[1, 2], [1, 3], [1, 4], [1, 5]],
+    hostiles: [['mourner', 8, 2], ['mourner', 8, 5], ['clapper', 7, 3], ['clapper', 7, 4], ['weaver', 9, 3], ['cantor', 10, 4]],
+  },
+  {
+    id: 15, name: 'The Thirteenth Bell', par: 7, cap: 12, parScore: 1500,
     objective: 'Slay Vesper and both Bell-Breakers',
     rows: [
       '002222222200',
